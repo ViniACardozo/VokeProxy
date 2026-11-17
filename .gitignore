@@ -1,0 +1,35 @@
+# Local configuration and credentials
+/data/
+**/admin_secret.txt
+**/farm_keys.json
+**/backend_map.json
+**/model_mapping.json
+**/mapping.json
+
+# Generated application and build artifacts
+/*.exe
+/build/*.syso
+/build/*.zip
+/build/runtime/
+/build/rsrc.exe
+/build/desktop.test.cjs
+/build/panel.test.cjs
+/build/portable.test.cjs
+/build/test-window.ps1
+/release-exe/
+/VokeProxy-atualizado-*.exe
+
+# Local tooling and dependencies
+/AGENTS.md
+/node.exe
+/tools/**
+/site/**
+/jogo/**
+/assets/**
+/iniciar-site.bat
+node_modules/
+*.log
+*.tmp
+*.bak
+Thumbs.db
+Desktop.ini

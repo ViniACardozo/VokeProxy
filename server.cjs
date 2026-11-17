@@ -1,0 +1,1250 @@
+const __bundle_url = require("node:url").pathToFileURL(__filename).href;
+const __bundle_dir = require("node:path").dirname(__filename);
+var __create = Object.create;
+var __defProp = Object.defineProperty;
+var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+var __getOwnPropNames = Object.getOwnPropertyNames;
+var __getProtoOf = Object.getPrototypeOf;
+var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
+var __esm = (fn, res, err) => function __init() {
+  if (err) throw err[0];
+  try {
+    return fn && (res = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res;
+  } catch (e) {
+    throw err = [e], e;
+  }
+};
+var __export = (target, all) => {
+  for (var name in all)
+    __defProp(target, name, { get: all[name], enumerable: true });
+};
+var __copyProps = (to, from, except, desc) => {
+  if (from && typeof from === "object" || typeof from === "function") {
+    for (let key of __getOwnPropNames(from))
+      if (!__hasOwnProp.call(to, key) && key !== except)
+        __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+  }
+  return to;
+};
+var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
+  // If the importer is in node compatibility mode or this is not an ESM
+  // file that has been converted to a CommonJS file using a Babel-
+  // compatible transform (i.e. "__esModule" has not been set), then set
+  // "default" to the CommonJS "module.exports" for node compatibility.
+  isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
+  mod
+));
+
+// src/voke_config.mjs
+function ensureAdminPassword() {
+  const f = import_node_path.default.join(DATA_DIR, "admin_secret.txt");
+  try {
+    return import_node_fs.default.readFileSync(f, "utf8").trim();
+  } catch {
+    const p = "vk-admin-" + import_node_crypto.default.randomUUID().slice(0, 13);
+    import_node_fs.default.mkdirSync(DATA_DIR, { recursive: true });
+    import_node_fs.default.writeFileSync(f, p);
+    return p;
+  }
+}
+function log(msg) {
+  console.log(`[${(/* @__PURE__ */ new Date()).toISOString().slice(11, 19)}] ${msg}`);
+}
+var import_node_crypto, import_node_fs, import_node_path, import_meta, HERE, ROOT, UPSTREAM, DATA_DIR, ADMIN_HTML, ADMIN_HTML_FALLBACK, PORT, MIN_ALIVE;
+var init_voke_config = __esm({
+  "src/voke_config.mjs"() {
+    import_node_crypto = __toESM(require("node:crypto"), 1);
+    import_node_fs = __toESM(require("node:fs"), 1);
+    import_node_path = __toESM(require("node:path"), 1);
+    import_meta = {};
+    HERE = typeof __bundle_dir !== "undefined" ? __bundle_dir : import_node_path.default.dirname(decodeURI(new URL(import_meta.url).pathname).replace(/^\/([A-Za-z]:)/, "$1"));
+    ROOT = import_node_path.default.basename(HERE) === "src" || import_node_path.default.basename(HERE) === "dist" ? import_node_path.default.dirname(HERE) : HERE;
+    UPSTREAM = (process.env.VOKE_UPSTREAM_URL || "https://www.vokeapi.com").replace(/\/$/, "");
+    DATA_DIR = process.env.VOKE_DATA_DIR || import_node_path.default.join(ROOT, "data");
+    ADMIN_HTML = process.env.VOKE_ADMIN_HTML || import_node_path.default.join(ROOT, "admin", "dashboard.html");
+    ADMIN_HTML_FALLBACK = import_node_path.default.join(ROOT, "src", "admin", "dashboard.html");
+    PORT = parseInt(process.env.VOKE_PORT || "8899", 10);
+    MIN_ALIVE = parseInt(process.env.VOKE_MIN_ALIVE || "3", 10);
+    __name(ensureAdminPassword, "ensureAdminPassword");
+    __name(log, "log");
+  }
+});
+
+// src/voke_paths.mjs
+var import_node_path2, STORE;
+var init_voke_paths = __esm({
+  "src/voke_paths.mjs"() {
+    import_node_path2 = __toESM(require("node:path"), 1);
+    init_voke_config();
+    STORE = process.env.VOKE_KEYS_FILE || import_node_path2.default.join(DATA_DIR, "farm_keys.json");
+  }
+});
+
+// src/voke_farm.mjs
+var voke_farm_exports = {};
+__export(voke_farm_exports, {
+  loadStore: () => loadStore,
+  log: () => log2,
+  parseExpiry: () => parseExpiry,
+  provision: () => provision,
+  provisionOne: () => provisionOne,
+  refreshAll: () => refreshAll,
+  refreshKey: () => refreshKey,
+  saveStore: () => saveStore
+});
+function log2(msg) {
+  console.log(`[${(/* @__PURE__ */ new Date()).toISOString().slice(11, 19)}] ${msg}`);
+}
+function loadStore() {
+  try {
+    return JSON.parse(import_node_fs2.default.readFileSync(STORE, "utf8"));
+  } catch {
+    return [];
+  }
+}
+function saveStore(keys) {
+  import_node_fs2.default.mkdirSync(import_node_path3.default.dirname(STORE), { recursive: true });
+  import_node_fs2.default.writeFileSync(STORE, JSON.stringify(keys, null, 2));
+}
+function parseExpiry(iso) {
+  if (!iso) return null;
+  const t = Date.parse(iso);
+  return Number.isFinite(t) ? t / 1e3 : null;
+}
+async function jfetch(url, opts = {}) {
+  const res = await fetch(url, opts);
+  const text = await res.text();
+  let body;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    body = text;
+  }
+  return { status: res.status, body };
+}
+async function mailtmDomain() {
+  const r = await jfetch(`${MAILTM}/domains`, { headers: H() });
+  for (const m of r.body["hydra:member"] || []) {
+    if (m.isActive) return m.domain;
+  }
+  throw new Error("mail.tm sem dominio ativo");
+}
+async function mailtmAccount(address, password) {
+  const r1 = await jfetch(`${MAILTM}/accounts`, {
+    method: "POST",
+    headers: H({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ address, password })
+  });
+  if (r1.status !== 200 && r1.status !== 201) throw new Error(`mail.tm account ${r1.status}`);
+  const r2 = await jfetch(`${MAILTM}/token`, {
+    method: "POST",
+    headers: H({ "Content-Type": "application/json" }),
+    body: JSON.stringify({ address, password })
+  });
+  if (!r2.body.token) throw new Error("mail.tm token falhou");
+  return r2.body.token;
+}
+async function mailtmWaitConfirmLink(token, tries = 15, pause = 3e3) {
+  const h = H({ Authorization: `Bearer ${token}` });
+  for (let i = 0; i < tries; i++) {
+    await new Promise((r2) => setTimeout(r2, pause));
+    const r = await jfetch(`${MAILTM}/messages`, { headers: h });
+    for (const m of r.body["hydra:member"] || []) {
+      const full = await jfetch(`${MAILTM}/messages/${m.id}`, { headers: h });
+      const blob = (full.body.text || "") + " " + (full.body.html || []).join(" ");
+      const hit = blob.match(/https:[^"'<>\s]*type=signup[^"'<>\s]*/);
+      if (hit) return hit[0];
+    }
+  }
+  throw new Error("link de confirmacao nao chegou");
+}
+async function supabaseSignup(email, password) {
+  const r = await jfetch(`${SUPABASE}/auth/v1/signup`, {
+    method: "POST",
+    headers: H({ apikey: SUPA_KEY, "Content-Type": "application/json" }),
+    body: JSON.stringify({ email, password })
+  });
+  if (r.status !== 200) throw new Error(`signup ${r.status}`);
+}
+async function supabaseLogin(email, password) {
+  const r = await jfetch(`${SUPABASE}/auth/v1/token?grant_type=password`, {
+    method: "POST",
+    headers: H({ apikey: SUPA_KEY, "Content-Type": "application/json" }),
+    body: JSON.stringify({ email, password })
+  });
+  if (r.status !== 200 || !r.body.access_token) throw new Error(`login ${r.status}`);
+  return r.body.access_token;
+}
+async function claimTestKey(sbToken, email) {
+  const r = await jfetch(`${VOKE}/api/v1/user/test-key`, {
+    method: "POST",
+    headers: H({ Authorization: `Bearer ${sbToken}`, "Content-Type": "application/json" }),
+    body: JSON.stringify({ name: "Free Test API Key (3h Expiry)", email })
+  });
+  if (r.status !== 200 && r.status !== 201 || !r.body.key) {
+    throw new Error(`test-key ${r.status}`);
+  }
+  return r.body;
+}
+async function listServerKeys(sbToken) {
+  const r = await jfetch(`${VOKE}/api/v1/user/keys`, {
+    headers: H({ Authorization: `Bearer ${sbToken}` })
+  });
+  return Array.isArray(r.body) ? r.body : [];
+}
+async function deleteServerKey(sbToken, keyId) {
+  const r = await jfetch(`${VOKE}/api/v1/user/keys/${keyId}`, {
+    method: "DELETE",
+    headers: H({ Authorization: `Bearer ${sbToken}` })
+  });
+  return r.status === 200;
+}
+async function provisionOne() {
+  const password = "Xk9#" + import_node_crypto2.default.randomBytes(8).toString("hex");
+  const domain = await mailtmDomain();
+  const email = `vk${import_node_crypto2.default.randomBytes(4).toString("hex")}@${domain}`;
+  const mailToken = await mailtmAccount(email, password);
+  await supabaseSignup(email, password);
+  const link = await mailtmWaitConfirmLink(mailToken);
+  const verify = await fetch(link, { redirect: "manual", headers: H() });
+  if (![200, 302, 303].includes(verify.status)) throw new Error(`verify ${verify.status}`);
+  const sbToken = await supabaseLogin(email, password);
+  const key = await claimTestKey(sbToken, email);
+  return {
+    email,
+    password,
+    key: key.key,
+    key_id: key.id,
+    expires_at: key.expires_at,
+    claimed_at: Date.now(),
+    created: Date.now()
+  };
+}
+async function refreshKey(entry) {
+  const sbToken = await supabaseLogin(entry.email, entry.password);
+  const keys = await listServerKeys(sbToken);
+  for (const k of keys) {
+    try {
+      await deleteServerKey(sbToken, k.id);
+    } catch {
+    }
+  }
+  const key = await claimTestKey(sbToken, entry.email);
+  entry.key = key.key;
+  entry.key_id = key.id;
+  entry.expires_at = key.expires_at;
+  entry.claimed_at = Date.now();
+  return entry;
+}
+async function provision(n, onEvent = () => {
+}) {
+  const keys = loadStore();
+  for (let i = 0; i < n; i++) {
+    onEvent({ type: "provision_start", index: i + 1, total: n });
+    try {
+      const entry = await provisionOne();
+      const idx = keys.findIndex((k) => k.email === entry.email);
+      if (idx >= 0) keys[idx] = entry;
+      else keys.push(entry);
+      saveStore(keys);
+      onEvent({ type: "provision_ok", email: entry.email, key: entry.key, expires_at: entry.expires_at });
+    } catch (e) {
+      onEvent({ type: "provision_fail", error: String(e.message || e) });
+    }
+    if (i < n - 1) await new Promise((r) => setTimeout(r, 2e3));
+  }
+  return loadStore();
+}
+async function refreshAll(onEvent = () => {
+}) {
+  if (refreshing) return loadStore().filter((k) => !k.dead);
+  refreshing = true;
+  try {
+    const keys = loadStore();
+    for (let i = 0; i < keys.length; i++) {
+      onEvent({ type: "refresh_start", email: keys[i].email, index: i + 1, total: keys.length });
+      try {
+        await refreshKey(keys[i]);
+        saveStore(keys);
+        onEvent({ type: "refresh_ok", email: keys[i].email, key: keys[i].key, expires_at: keys[i].expires_at });
+      } catch (e) {
+        keys[i].dead = true;
+        saveStore(keys);
+        onEvent({ type: "refresh_fail", email: keys[i].email, error: String(e.message || e) });
+      }
+      if (i < keys.length - 1) await new Promise((r) => setTimeout(r, 1500));
+    }
+    const alive = loadStore().filter((k) => !k.dead);
+    saveStore(alive);
+    return alive;
+  } finally {
+    refreshing = false;
+  }
+}
+var import_node_crypto2, import_node_fs2, import_node_path3, MAILTM, SUPABASE, SUPA_KEY, VOKE, UA, H, refreshing;
+var init_voke_farm = __esm({
+  "src/voke_farm.mjs"() {
+    import_node_crypto2 = __toESM(require("node:crypto"), 1);
+    import_node_fs2 = __toESM(require("node:fs"), 1);
+    import_node_path3 = __toESM(require("node:path"), 1);
+    init_voke_paths();
+    MAILTM = "https://api.mail.tm";
+    SUPABASE = "https://sicjcaxnmswazlejwzds.supabase.co";
+    SUPA_KEY = "sb_publishable_PGo2g_-Hc_9pkWZYz0ImRw_afVaz8YF";
+    VOKE = "https://www.vokeapi.com";
+    UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) VokeProxy/1.0";
+    H = /* @__PURE__ */ __name((extra = {}) => ({ "User-Agent": UA, ...extra }), "H");
+    __name(log2, "log");
+    __name(loadStore, "loadStore");
+    __name(saveStore, "saveStore");
+    __name(parseExpiry, "parseExpiry");
+    __name(jfetch, "jfetch");
+    __name(mailtmDomain, "mailtmDomain");
+    __name(mailtmAccount, "mailtmAccount");
+    __name(mailtmWaitConfirmLink, "mailtmWaitConfirmLink");
+    __name(supabaseSignup, "supabaseSignup");
+    __name(supabaseLogin, "supabaseLogin");
+    __name(claimTestKey, "claimTestKey");
+    __name(listServerKeys, "listServerKeys");
+    __name(deleteServerKey, "deleteServerKey");
+    __name(provisionOne, "provisionOne");
+    __name(refreshKey, "refreshKey");
+    __name(provision, "provision");
+    __name(refreshAll, "refreshAll");
+  }
+});
+
+// src/keyring.mjs
+var keyring_exports = {};
+__export(keyring_exports, {
+  KeyRing: () => KeyRing,
+  keepFarmFed: () => keepFarmFed,
+  provisionMissing: () => provisionMissing
+});
+async function keepFarmFed(ring2, minAlive, onEvent = () => {
+}) {
+  for (; ; ) {
+    await new Promise((r) => setTimeout(r, 6e4));
+    try {
+      const keys = loadStore();
+      const now = Date.now() / 1e3;
+      for (const entry of keys) {
+        const exp = parseExpiry(entry.expires_at);
+        if (entry.dead || exp && exp - now < RENEW_AHEAD) {
+          if (entry.dead) continue;
+          try {
+            await refreshKey(entry);
+            saveStore(keys);
+            ring2.markRenewal();
+            onEvent({ type: "renewal", email: entry.email, expires_at: entry.expires_at });
+            log2(`renova preventiva: ${entry.email} -> 3h novas`);
+          } catch (e) {
+            entry.dead = true;
+            saveStore(keys);
+            log2(`renova falhou ${entry.email}: ${e.message}; sera substituida`);
+          }
+          await new Promise((r) => setTimeout(r, 1500));
+        }
+      }
+      const dead = keys.filter((k) => k.dead);
+      if (dead.length) {
+        saveStore(keys.filter((k) => !k.dead));
+        await provisionMissing(ring2, minAlive, onEvent);
+      }
+      if (ring2.alive().length < minAlive) {
+        await provisionMissing(ring2, minAlive, onEvent);
+      }
+    } catch (e) {
+      ring2.markError();
+      log2(`keeper erro: ${e.message}`);
+    }
+  }
+}
+async function provisionMissing(ring2, minAlive, onEvent = () => {
+}) {
+  if (provisioning) return;
+  provisioning = true;
+  try {
+    const alive = ring2.alive().length;
+    const deficit = minAlive - alive;
+    if (deficit > 0) {
+      onEvent({ type: "provision_batch", deficit });
+      log2(`farm baixa (${alive}/${minAlive}); provisionando ${deficit}...`);
+      const { provision: provision2 } = await Promise.resolve().then(() => (init_voke_farm(), voke_farm_exports));
+      await provision2(deficit, onEvent);
+    }
+  } finally {
+    provisioning = false;
+  }
+}
+var RENEW_AHEAD, KeyRing, provisioning;
+var init_keyring = __esm({
+  "src/keyring.mjs"() {
+    init_voke_farm();
+    RENEW_AHEAD = 30 * 60;
+    KeyRing = class {
+      static {
+        __name(this, "KeyRing");
+      }
+      constructor() {
+        this.blocked = /* @__PURE__ */ new Map();
+        this.dead = /* @__PURE__ */ new Set();
+        this.cursor = 0;
+        this.stats = { requests: 0, failovers: 0, cooldowns: 0, kills: 0, renewals: 0, errors: 0 };
+      }
+      refresh() {
+      }
+      alive() {
+        const now = Date.now() / 1e3;
+        return loadStore().filter((k) => {
+          if (k.dead || this.dead.has(k.key)) return false;
+          if ((this.blocked.get(k.key) || 0) > now) return false;
+          const exp = parseExpiry(k.expires_at);
+          return !(exp && exp <= now);
+        });
+      }
+      next() {
+        const pool = this.alive();
+        if (!pool.length) return null;
+        const entry = pool[this.cursor % pool.length];
+        this.cursor = (this.cursor + 1) % 2147483647;
+        return entry;
+      }
+      penalize(key, seconds) {
+        this.blocked.set(key, Date.now() / 1e3 + seconds);
+        this.stats.cooldowns++;
+        log2(`cooldown ${seconds}s: ${key.slice(0, 22)}...`);
+      }
+      kill(key) {
+        this.dead.add(key);
+        this.stats.kills++;
+        log2(`key morta (401/403): ${key.slice(0, 22)}...`);
+      }
+      markFailover() {
+        this.stats.failovers++;
+      }
+      markRequest() {
+        this.stats.requests++;
+      }
+      markRenewal() {
+        this.stats.renewals++;
+      }
+      markError() {
+        this.stats.errors++;
+      }
+    };
+    __name(keepFarmFed, "keepFarmFed");
+    provisioning = false;
+    __name(provisionMissing, "provisionMissing");
+  }
+});
+
+// src/index.mjs
+var import_node_http = __toESM(require("node:http"), 1);
+var import_node_fs3 = __toESM(require("node:fs"), 1);
+init_keyring();
+
+// src/gateway.mjs
+init_voke_config();
+var SSE_PEEK_LIMIT = 4096;
+var UPSTREAM_TIMEOUT_MS = Number(process.env.VOKE_UPSTREAM_TIMEOUT_MS || 300000);
+var RETRY_WINDOW_MS = Number(process.env.VOKE_RETRY_WINDOW_MS || 240000);
+var STREAM_FIRST_BYTE_TIMEOUT_MS = Number(process.env.VOKE_STREAM_FIRST_BYTE_TIMEOUT_MS || 120000);
+var REASONING_VISIBLE_MODELS = /* @__PURE__ */ new Map([
+  ["gpt-6-luna", { store: true, reasoning_effort: "high" }]
+]);
+function enhanceReasoningRequest(payload) {
+  if (!payload || !payload.stream) return false;
+  const cfg = REASONING_VISIBLE_MODELS.get(payload.model);
+  if (!cfg) return false;
+  let changed = false;
+  if (payload.store == null) {
+    payload.store = cfg.store;
+    changed = true;
+  }
+  if (payload.reasoning_effort == null) {
+    payload.reasoning_effort = cfg.reasoning_effort;
+    changed = true;
+  }
+  return changed;
+}
+__name(enhanceReasoningRequest, "enhanceReasoningRequest");
+function makeGatewayHandler(ring2, modelsCache2, onEvent = () => {
+}) {
+  return /* @__PURE__ */ __name(async function gateway(req, res) {
+    const url = new URL(req.url, "http://x");
+    const body = await readBody(req);
+    let streaming = false;
+    let payload = null;
+    try {
+      payload = JSON.parse(body || "{}");
+      streaming = Boolean(payload.stream);
+    } catch {
+    }
+    let requestBody = body;
+    let enhanced = false;
+    if (payload && typeof payload === "object") {
+      try {
+        enhanced = enhanceReasoningRequest(payload);
+      } catch {
+      }
+    }
+    const retryDeadline = Date.now() + RETRY_WINDOW_MS;
+    let retryCount = 0;
+    let lastUpstream = null;
+    let lastWaitLogAt = 0;
+    for (; Date.now() < retryDeadline; ) {
+      const entry = ring2.next();
+      if (!entry) {
+        if (!loadStore().length) {
+          return sendJson(res, 503, {
+            error: { message: "Nenhuma key disponível em data/farm_keys.json; gere keys no painel (aba Contas)", type: "proxy_farm_exhausted", code: "no_keys" }
+          });
+        }
+        if (ring2.__renewExhausted) ring2.__renewExhausted().catch(() => {});
+        const now = Date.now() / 1e3;
+        const stillBlocked = Array.from(ring2.blocked.values()).filter((until) => until > now);
+        const earliest = stillBlocked.length ? Math.min(...stillBlocked) : 0;
+        const waitMs = earliest > 0
+          ? Math.min(Math.max((earliest - now) * 1000 + 250, 1000), 10000)
+          : 2000;
+        if (Date.now() - lastWaitLogAt > 10000) {
+          lastWaitLogAt = Date.now();
+          log(`todas as keys em espera; aguardando ${Math.round(waitMs / 1000)}s`);
+        }
+        await sleep(waitMs);
+        continue;
+      }
+      const key = entry.key;
+      ring2.markRequest();
+      const upstreamBody = requestBody === body && enhanced ? JSON.stringify(payload) : requestBody;
+      let upstream;
+      try {
+        upstream = await fetch(UPSTREAM + url.pathname + url.search, {
+          method: req.method,
+          headers: {
+            Authorization: `Bearer ${key}`,
+            "Content-Type": req.headers["content-type"] || "application/json",
+            Accept: req.headers.accept || "application/json",
+            ...(req.headers["x-title"] ? { "X-Title": req.headers["x-title"] } : {}),
+            ...(req.headers["http-referer"] ? { "HTTP-Referer": req.headers["http-referer"] } : {})
+          },
+          body: ["GET", "HEAD"].includes(req.method) ? void 0 : upstreamBody,
+          signal: streaming ? void 0 : AbortSignal.timeout(Math.min(UPSTREAM_TIMEOUT_MS, RETRY_WINDOW_MS))
+        });
+      } catch (e) {
+        ring2.markError();
+        log(`rede (${e.cause?.code || e.message})`);
+        ring2.markFailover();
+        ring2.penalize(key, 10);
+        lastUpstream = { status: 0, message: e.cause?.code || e.message };
+        await sleep(backoffMs(retryCount++));
+        continue;
+      }
+      if (upstream.status === 200) {
+        if (streaming) {
+          const peekReader = upstream.body.getReader();
+          let peek;
+          try {
+            peek = await Promise.race([
+              peekReader.read(),
+              sleep(STREAM_FIRST_BYTE_TIMEOUT_MS).then(() => "timeout")
+            ]);
+          } catch (e) {
+            peekReader.cancel().catch(() => {});
+            ring2.markError();
+            ring2.markFailover();
+            ring2.penalize(key, 10);
+            log(`stream upstream interrompido antes do primeiro byte (${e.cause?.code || e.message}); tentando outra key`);
+            lastUpstream = { status: 0, message: e.cause?.code || e.message };
+            await sleep(backoffMs(retryCount++));
+            continue;
+          }
+          if (peek === "timeout") {
+            peekReader.cancel().catch(() => {});
+            ring2.markError();
+            ring2.markFailover();
+            ring2.penalize(key, 15);
+            log("upstream sem primeiro byte; tentando outra key");
+            lastUpstream = { status: 0, message: "sem primeiro byte" };
+            await sleep(backoffMs(retryCount++));
+            continue;
+          }
+          const peekBuf = peek.value ? Buffer.from(peek.value) : Buffer.alloc(0);
+          const peekText = new TextDecoder().decode(peekBuf.subarray(0, SSE_PEEK_LIMIT));
+          if (payload && requestBody === body && isReasoningLimitError(peekText)) {
+            peekReader.cancel().catch(() => {});
+            requestBody = bumpRequestBody(payload);
+            log("limite de output de reasoning atingido; nova tentativa com max_tokens ampliado");
+            continue;
+          }
+          if (payload && requestBody === body && isUpstreamTemporaryError(peekText)) {
+            peekReader.cancel().catch(() => {});
+            ring2.markError();
+            ring2.markFailover();
+            ring2.penalize(key, 15);
+            log("upstream temporariamente indisponível no stream; tentando outra key");
+            lastUpstream = { status: 502, message: "Service temporarily unavailable" };
+            await sleep(backoffMs(retryCount++));
+            continue;
+          }
+          try {
+            return await relayStream(req, res, upstream, key, ring2, peek, peekReader);
+          } catch (e) {
+            if (res.headersSent) throw e;
+            ring2.markError();
+            ring2.markFailover();
+            ring2.penalize(key, 10);
+            log(`stream falhou antes do primeiro token (${e.cause?.code || e.message}); tentando outra key`);
+            lastUpstream = { status: 0, message: e.cause?.code || e.message };
+            await sleep(backoffMs(retryCount++));
+            continue;
+          }
+        }
+        const data2 = Buffer.from(await upstream.arrayBuffer());
+        const data2Text = data2.toString("utf8");
+        if (payload && requestBody === body && isReasoningLimitError(data2Text)) {
+          requestBody = bumpRequestBody(payload);
+          log("limite de output de reasoning atingido; nova tentativa com max_tokens ampliado");
+          continue;
+        }
+        if (payload && requestBody === body && isUpstreamTemporaryError(data2Text)) {
+          ring2.markError();
+          ring2.markFailover();
+          ring2.penalize(key, 15);
+          log("upstream respondeu 200 com erro temporário; tentando outra key");
+          lastUpstream = { status: 502, message: extractUpstreamMessage(data2Text) };
+          await sleep(backoffMs(retryCount++));
+          continue;
+        }
+        copyHeaders(upstream, res);
+        return res.writeHead(200).end(normalizeResponseBody(data2, upstream.headers.get("content-type")));
+      }
+      if (upstream.status === 429) {
+        const ra = parseInt(upstream.headers.get("retry-after") || "30", 10);
+        ring2.penalize(key, (Number.isFinite(ra) ? ra : 30) + 5);
+        await drain(upstream);
+        lastUpstream = { status: 429, message: "rate limit do upstream" };
+        await sleep(backoffMs(retryCount++));
+        continue;
+      }
+      if (upstream.status >= 500) {
+        const errText = await safeText(upstream);
+        ring2.markError();
+        ring2.markFailover();
+        ring2.penalize(key, 15);
+        log(`upstream ${upstream.status}; tentando outra key`);
+        lastUpstream = { status: upstream.status, message: extractUpstreamMessage(errText) };
+        await sleep(backoffMs(retryCount++));
+        continue;
+      }
+      if (upstream.status === 401 || upstream.status === 403) {
+        await drain(upstream);
+        ring2.markError();
+        ring2.kill(key);
+        continue;
+      }
+      const data = Buffer.from(await upstream.arrayBuffer());
+      if (payload && requestBody === body && isReasoningLimitError(data.toString("utf8"))) {
+        requestBody = bumpRequestBody(payload);
+        log("limite de output de reasoning atingido; nova tentativa com max_tokens ampliado");
+        continue;
+      }
+      copyHeaders(upstream, res);
+      return res.writeHead(upstream.status).end(data);
+    }
+    const retriedForMs = Date.now() - (retryDeadline - RETRY_WINDOW_MS);
+    return sendJson(res, 502, {
+      error: {
+        message: lastUpstream?.message
+          ? `Serviço upstream indisponível após ${Math.round(retriedForMs / 1000)}s de tentativas: ${lastUpstream.message}`
+          : `Falha ao contatar o serviço upstream após ${Math.round(retriedForMs / 1000)}s de tentativas`,
+        type: "upstream_error",
+        code: "retry_window_exhausted"
+      }
+    });
+  }, "gateway");
+}
+__name(makeGatewayHandler, "makeGatewayHandler");
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    let tooLarge = false;
+    req.on("data", (c) => {
+      size += c.length;
+      if (size > 20 * 1024 * 1024) {
+        tooLarge = true;
+      } else if (!tooLarge) {
+        chunks.push(c);
+      }
+    });
+    req.on("end", () => tooLarge
+      ? reject(Object.assign(new Error("corpo da requisição excede 20 MB"), { statusCode: 413 }))
+      : resolve(Buffer.concat(chunks).toString("utf8")));
+    req.on("error", reject);
+  });
+}
+__name(readBody, "readBody");
+async function drain(resp) {
+  try {
+    await resp.arrayBuffer();
+  } catch {
+  }
+}
+__name(drain, "drain");
+function sleep(ms) {
+  return new Promise((r) => setTimeout(r, ms));
+}
+__name(sleep, "sleep");
+function backoffMs(attempt) {
+  return Math.min(15000, 750 * 2 ** Math.min(attempt, 5)) + Math.floor(Math.random() * 400);
+}
+__name(backoffMs, "backoffMs");
+async function safeText(resp) {
+  try {
+    return Buffer.from(await resp.arrayBuffer()).toString("utf8");
+  } catch {
+    return "";
+  }
+}
+__name(safeText, "safeText");
+function extractUpstreamMessage(text) {
+  if (!text) return null;
+  try {
+    const o = JSON.parse(text);
+    return o?.error?.message || o?.message || text.slice(0, 200);
+  } catch {
+    return text.slice(0, 200);
+  }
+}
+__name(extractUpstreamMessage, "extractUpstreamMessage");
+function isUpstreamTemporaryError(text) {
+  return typeof text === "string" && (
+    text.includes("Service temporarily unavailable") ||
+    /"type"\s*:\s*"upstream_error"/.test(text) && /"code"\s*:\s*(?:50[23]|"upstream_stream_read_error")/.test(text)
+  );
+}
+__name(isUpstreamTemporaryError, "isUpstreamTemporaryError");
+function copyHeaders(upstream, res) {
+  for (const h of ["content-type", "cache-control", "retry-after", "x-request-id", "x-voke-call-id", "x-voke-model"]) {
+    const v = upstream.headers.get(h);
+    if (v) res.setHeader(h, v);
+  }
+}
+__name(copyHeaders, "copyHeaders");
+function sendJson(res, status, obj) {
+  res.writeHead(status, { "Content-Type": "application/json" });
+  res.end(JSON.stringify(obj));
+}
+__name(sendJson, "sendJson");
+var REASONING_LIMIT_MSG = "output limit while reasoning";
+var REASONING_OUTPUT_FLOOR = 8192;
+function isReasoningLimitError(text) {
+  return typeof text === "string" && text.includes(REASONING_LIMIT_MSG);
+}
+__name(isReasoningLimitError, "isReasoningLimitError");
+function bumpRequestBody(payload) {
+  const next = { ...payload };
+  if (Number.isFinite(next.max_completion_tokens)) {
+    next.max_completion_tokens = Math.max(REASONING_OUTPUT_FLOOR, next.max_completion_tokens);
+  } else {
+    next.max_tokens = Math.max(REASONING_OUTPUT_FLOOR, Number(next.max_tokens) || REASONING_OUTPUT_FLOOR);
+  }
+  return JSON.stringify(next);
+}
+__name(bumpRequestBody, "bumpRequestBody");
+function normalizeResponseBody(buf, contentType) {
+  if (!contentType || !contentType.includes("json")) return buf;
+  try {
+    const obj = JSON.parse(buf.toString("utf8"));
+    normalizeMessageReasoning(obj?.choices?.[0]?.message || {});
+    return Buffer.from(JSON.stringify(obj));
+  } catch {
+    return buf;
+  }
+}
+__name(normalizeResponseBody, "normalizeResponseBody");
+function normalizeMessageReasoning(msg) {
+  if (!msg || typeof msg !== "object") return;
+  if (msg.reasoning_content == null) {
+    const alt = msg.reasoning ?? msg.thinking;
+    if (alt != null) msg.reasoning_content = typeof alt === "string" ? alt : JSON.stringify(alt);
+  }
+  if (msg.reasoning_content == null && typeof msg.content === "string") {
+    const m = msg.content.match(/^<think(?:ing)?>([\s\S]*?)(?:<\/think(?:ing)?>|$)/i);
+    if (m) {
+      msg.reasoning_content = m[1].trim();
+      msg.content = msg.content.slice(m[0].length).replace(/^\s+/, "");
+    }
+  }
+}
+__name(normalizeMessageReasoning, "normalizeMessageReasoning");
+function extractReasoningFromChunk(obj) {
+  const delta = obj?.choices?.[0]?.delta;
+  if (!delta || typeof delta !== "object") return null;
+  const alt = delta.reasoning_content ?? delta.reasoning ?? delta.thinking;
+  if (typeof alt === "string") return alt;
+  if (typeof delta.content === "string") {
+    const m = delta.content.match(/^<think(?:ing)?>([\s\S]*)$/i);
+    if (m) return m[1];
+  }
+  return null;
+}
+__name(extractReasoningFromChunk, "extractReasoningFromChunk");
+async function relayStream(req, res, upstream, key, ring2, prefetched = null, existingReader = null) {
+  const reader = existingReader || upstream.body.getReader();
+  const first = prefetched || await reader.read();
+  const firstChunk = first.value ? Buffer.from(first.value) : Buffer.alloc(0);
+  const firstText = new TextDecoder().decode(firstChunk.subarray(0, SSE_PEEK_LIMIT));
+  const isSse = (upstream.headers.get("content-type") || "").includes("event-stream") || firstText.startsWith("data:");
+  res.writeHead(200, {
+    "Content-Type": upstream.headers.get("content-type") || "text/event-stream",
+    "Cache-Control": "no-cache",
+    Connection: "keep-alive"
+  });
+  if (firstChunk.length) res.write(firstChunk);
+  if (first.done) return res.end();
+  let closed = false;
+  const onClose = () => {
+    closed = true;
+    reader.cancel().catch(() => {});
+  };
+  res.on("close", onClose);
+  let sseBuf = "";
+  const writeOut = async (buf) => {
+    if (!res.write(buf)) {
+      await Promise.race([
+        new Promise((resolve) => res.once("drain", resolve)),
+        new Promise((resolve) => res.once("close", resolve))
+      ]);
+    }
+  };
+  try {
+    for (; ; ) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (closed) break;
+      if (!isSse) {
+        await writeOut(Buffer.from(value));
+        continue;
+      }
+      sseBuf += Buffer.from(value).toString("utf8");
+      const frames = sseBuf.split("\n\n");
+      sseBuf = frames.pop();
+      if (frames.length) {
+        let out = "";
+        for (const frame of frames) {
+          const t = transformSseFrame(frame);
+          if (t != null) out += t + "\n\n";
+        }
+        if (out) await writeOut(Buffer.from(out));
+      }
+      if (sseBuf.length > SSE_PEEK_LIMIT) {
+        await writeOut(Buffer.from(sseBuf));
+        sseBuf = "";
+      }
+    }
+    if (sseBuf && !closed) await writeOut(Buffer.from(sseBuf));
+  } catch (e) {
+    if (!closed) {
+      ring2.markError();
+      log(`stream interrompido: ${e.message}`);
+      if (isSse && !res.destroyed) {
+        await writeOut(Buffer.from(`event: error\ndata: ${JSON.stringify({ error: { message: "Conexão com o serviço upstream interrompida", type: "upstream_error", code: "stream_interrupted" } })}\n\n`));
+      }
+    }
+  } finally {
+    res.removeListener("close", onClose);
+  }
+  if (!closed && !res.destroyed) res.end();
+}
+__name(relayStream, "relayStream");
+function transformSseFrame(frame) {
+  const lines = frame.split("\n");
+  const idx = lines.findIndex((l) => l.startsWith("data:"));
+  if (idx === -1) return frame;
+  const payload = lines[idx].slice(5).trim();
+  if (!payload || payload === "[DONE]") return frame;
+  let obj;
+  try {
+    obj = JSON.parse(payload);
+  } catch {
+    return frame;
+  }
+  const delta = obj?.choices?.[0]?.delta;
+  if (!delta || typeof delta !== "object") return frame;
+  const alt = delta.reasoning_content ?? delta.reasoning ?? delta.thinking;
+  if (typeof alt === "string" && delta.reasoning_content == null) {
+    delta.reasoning_content = alt;
+    return frame;
+  }
+  if (typeof delta.content === "string") {
+    const open = delta.content.match(/^<think(?:ing)?>\s?([\s\S]*)$/i);
+    if (open) {
+      delta.content = open[1];
+      delta.reasoning_content = (delta.reasoning_content || "") + open[1];
+      return lines.slice(0, idx).concat(lines[idx].slice(0, 5) + JSON.stringify(obj)).concat(lines.slice(idx + 1)).join("\n");
+    }
+    const close = delta.content.match(/^([\s\S]*?)<\/think(?:ing)?>\s?([\s\S]*)$/i);
+    if (close) {
+      if (close[1]) {
+        delta.reasoning_content = (delta.reasoning_content || "") + close[1];
+      }
+      delta.content = close[2];
+      return lines.slice(0, idx).concat(lines[idx].slice(0, 5) + JSON.stringify(obj)).concat(lines.slice(idx + 1)).join("\n");
+    }
+  }
+  return frame;
+}
+__name(transformSseFrame, "transformSseFrame");
+async function gatewayRetry(req, res, ring2) {
+  const handler = ring2.__gateway;
+  if (handler) return handler(req, res);
+  return sendJson(res, 502, { error: { message: "stream upstream falhou", type: "upstream_error" } });
+}
+__name(gatewayRetry, "gatewayRetry");
+
+// src/index.mjs
+init_voke_farm();
+init_voke_config();
+var ring = new KeyRing();
+var bootAt = Date.now();
+var events = [];
+var liveClients = /* @__PURE__ */ new Set();
+if (process.env.VOKE_PARENT_PID) {
+  const parentPid = Number(process.env.VOKE_PARENT_PID);
+  if (Number.isInteger(parentPid) && parentPid > 0) {
+    setInterval(() => {
+      try { process.kill(parentPid, 0); }
+      catch (e) { if (e.code === "ESRCH") process.exit(0); }
+    }, 2000).unref();
+  }
+}
+process.on("uncaughtException", (e) => log(`uncaught: ${e.message}`));
+process.on("unhandledRejection", (e) => log(`unhandledRejection: ${e?.message || e}`));
+function pushEvent(ev) {
+  ev.t = (/* @__PURE__ */ new Date()).toISOString();
+  events.unshift(ev);
+  if (events.length > 200) events.pop();
+  for (const res of liveClients) {
+    try {
+      res.write(`data: ${JSON.stringify(ev)}
+
+`);
+    } catch {
+    }
+  }
+}
+__name(pushEvent, "pushEvent");
+var gatewayHandler = makeGatewayHandler(ring, null, pushEvent);
+ring.__gateway = gatewayHandler;
+var modelsCache = { data: null, at: 0 };
+async function getModels() {
+  if (modelsCache.data && Date.now() - modelsCache.at < 3e5) return modelsCache.data;
+  const entry = ring.next();
+  if (!entry) throw new Error("Nenhuma key disponível em data/farm_keys.json");
+  try {
+    const r = await fetch(`${UPSTREAM}/v1/models`, {
+      headers: { Authorization: `Bearer ${entry.key}` },
+      signal: AbortSignal.timeout(30000)
+    });
+    const d = await r.json();
+    if (r.status === 200) {
+      modelsCache.data = d;
+      modelsCache.at = Date.now();
+      return d;
+    }
+    throw new Error(`upstream models ${r.status}`);
+  } catch {
+    throw new Error("Falha ao carregar modelos do serviço upstream");
+  }
+}
+__name(getModels, "getModels");
+var exhaustedRenewAt = 0;
+var renewingExhausted = false;
+ring.__renewExhausted = async () => {
+  if (renewingExhausted || Date.now() - exhaustedRenewAt < 6e4) return;
+  exhaustedRenewAt = Date.now();
+  renewingExhausted = true;
+  try {
+    log("todas as chaves esgotadas; renovacao automatica em segundo plano");
+    const alive = await refreshAll(pushEvent);
+    modelsCache = { data: null, at: 0 };
+    log(`renovacao automatica concluida: ${alive.length} chaves vivas`);
+  } catch (e) {
+    log(`renovacao automatica falhou: ${e.message}`);
+  } finally {
+    renewingExhausted = false;
+  }
+};
+function sendJson2(res, status, obj) {
+  const body = JSON.stringify(obj, null, 2);
+  res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
+  res.end(body);
+}
+__name(sendJson2, "sendJson");
+function readBody2(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    req.on("data", (c) => chunks.push(c));
+    req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+    req.on("error", reject);
+  });
+}
+__name(readBody2, "readBody");
+function adminAuth(req) {
+  const pw = ensureAdminPassword();
+  const h = req.headers.authorization || "";
+  return Boolean(pw) && h === `Bearer ${pw}`;
+}
+__name(adminAuth, "adminAuth");
+var ADMIN_ROUTES = [
+  ["/admin/api/overview", "GET", async (req, res) => {
+    const keys = loadStore();
+    const now = Date.now() / 1e3;
+    const alive = keys.filter((k) => !k.dead && !((ring.blocked.get(k.key) || 0) > now)).filter((k) => {
+      const e = parseExpiry(k.expires_at);
+      return !(e && e <= now);
+    });
+    sendJson2(res, 200, {
+      uptime_s: Math.floor((Date.now() - bootAt) / 1e3),
+      keys_alive: alive.length,
+      keys_total: keys.length,
+      stats: ring.stats,
+      cooldown: ring.blocked.size,
+      events: events.slice(0, 40)
+    });
+  }],
+  ["/admin/api/accounts", "GET", async (req, res) => {
+    const keys = loadStore();
+    const now = Date.now() / 1e3;
+    sendJson2(res, 200, keys.map((k) => {
+      const expiry = parseExpiry(k.expires_at);
+      return {
+        id: import_node_crypto.default.createHash("sha256").update(k.key).digest("hex").slice(0, 16),
+        email: k.email || "Credencial importada",
+        key: "..." + k.key.slice(-4),
+        expires_at: k.expires_at || null,
+        seconds_left: expiry == null ? null : Math.floor(expiry - now),
+        dead: Boolean(k.dead || ring.dead.has(k.key) || expiry != null && expiry <= now),
+        cooldown_until: ring.blocked.get(k.key) || 0,
+        created: k.created || null
+      };
+    }));
+  }],
+  ["/admin/api/accounts", "POST", async (req, res) => {
+    const body = JSON.parse(await readBody(req) || "{}");
+    const key = typeof body.key === "string" ? body.key.trim() : "";
+    const email = typeof body.email === "string" ? body.email.trim() : "Credencial importada";
+    if (!key || key.length > 4096 || /\s/.test(key) || email.length > 200) {
+      return sendJson2(res, 400, { error: "Informe uma API key válida e um nome com até 200 caracteres" });
+    }
+    const keys = loadStore();
+    if (keys.some((entry) => entry.key === key)) return sendJson2(res, 409, { error: "Esta credencial já está cadastrada" });
+    keys.push({ email: email || "Credencial importada", key, created: Date.now() });
+    saveStore(keys);
+    modelsCache = { data: null, at: 0 };
+    pushEvent({ type: "account_added", email: email || "Credencial importada" });
+    sendJson2(res, 201, { ok: true });
+  }],
+  ["/admin/api/accounts/:id", "DELETE", async (req, res) => {
+    const keys = loadStore();
+    const remaining = keys.filter((entry) => import_node_crypto.default.createHash("sha256").update(entry.key).digest("hex").slice(0, 16) !== req.params.id);
+    if (remaining.length === keys.length) return sendJson2(res, 404, { error: "Credencial não encontrada" });
+    saveStore(remaining);
+    modelsCache = { data: null, at: 0 };
+    pushEvent({ type: "account_removed" });
+    sendJson2(res, 200, { ok: true });
+  }],
+  ["/admin/api/accounts/:email/refresh", "POST", async (req, res) => {
+    const keys = loadStore();
+    const entry = keys.find((k) => k.email === req.params.email);
+    if (!entry) return sendJson2(res, 404, { error: "Conta não encontrada" });
+    try {
+      await refreshKey(entry);
+      saveStore(keys);
+      pushEvent({ type: "refresh_ok", email: entry.email, key: entry.key, expires_at: entry.expires_at });
+      sendJson2(res, 200, { ok: true, email: entry.email, expires_at: entry.expires_at });
+    } catch (e) {
+      sendJson2(res, 502, { error: String(e.message || e) });
+    }
+  }],
+  ["/admin/api/accounts/refresh-all", "POST", async (req, res) => {
+    try {
+      const alive = await refreshAll(pushEvent);
+      sendJson2(res, 200, { ok: true, alive: alive.length, renewed: alive.length });
+    } catch (e) {
+      sendJson2(res, 500, { error: String(e.message || e) });
+    }
+  }],
+  ["/admin/api/accounts/generate", "POST", async (req, res) => {
+    const body = JSON.parse(await readBody(req) || "{}");
+    const count = Math.floor(Number(body.count));
+    if (!Number.isFinite(count) || count < 1 || count > 50) {
+      return sendJson2(res, 400, { error: "Informe uma quantidade entre 1 e 50 contas" });
+    }
+    if (provisioning) return sendJson2(res, 409, { error: "Já existe uma geração de contas em andamento" });
+    pushEvent({ type: "generate_start", total: count });
+    const { provision: provision2 } = await Promise.resolve().then(() => (init_voke_farm(), voke_farm_exports));
+    provision2(count, pushEvent).then((keys) => {
+      modelsCache = { data: null, at: 0 };
+      pushEvent({ type: "generate_done", total: count, alive: keys.filter((k) => !k.dead).length });
+    }).catch((e) => {
+      pushEvent({ type: "generate_fail", error: String(e.message || e) });
+    });
+    sendJson2(res, 202, { ok: true, started: count });
+  }],
+  ["/admin/api/models", "GET", async (req, res) => {
+    try { sendJson2(res, 200, await getModels()); }
+    catch (e) { sendJson2(res, 502, { error: { message: e.message, type: "upstream_error" } }); }
+  }],
+  ["/admin/api/keys/reveal", "GET", async (req, res) => {
+    sendJson2(res, 410, { error: "A credencial não é disponibilizada pela API administrativa" });
+  }],
+  ["/admin/api/events", "GET", (req, res) => sendJson2(res, 200, events)],
+  ["/admin/api/live", "GET", (req, res) => {
+    res.writeHead(200, {
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-cache",
+      Connection: "keep-alive"
+    });
+    res.write(`data: ${JSON.stringify({ type: "hello", t: (/* @__PURE__ */ new Date()).toISOString() })}
+
+    `);
+    liveClients.add(res);
+    const heartbeat = setInterval(() => {
+      if (!res.destroyed) res.write(": keep-alive\n\n");
+    }, 25e3);
+    req.on("close", () => {
+      clearInterval(heartbeat);
+      liveClients.delete(res);
+    });
+  }]
+];
+var server = import_node_http.default.createServer(async (req, res) => {
+  const url = new URL(req.url, "http://x");
+  req.query = Object.fromEntries(url.searchParams);
+  const route = url.pathname;
+  if (route.startsWith("/v1/") && route !== "/v1/models") {
+    const started = Date.now();
+    res.once("finish", () => pushEvent({ type: "request", method: req.method, path: route, status: res.statusCode, duration_ms: Date.now() - started }));
+  }
+  try {
+    res.setHeader("Access-Control-Allow-Origin", process.env.VOKE_CORS_ORIGIN || "http://127.0.0.1:" + PORT);
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
+    if (req.method === "OPTIONS") {
+      res.writeHead(204);
+      return res.end();
+    }
+    if (route.startsWith("/v1/") || route.startsWith("/api/v1/chat") || route === "/models") {
+      if (process.env.VOKE_CLIENT_API_KEY) {
+        const supplied = (req.headers.authorization || "").replace(/^Bearer\s+/i, "");
+        const expected = process.env.VOKE_CLIENT_API_KEY;
+        const a = Buffer.from(supplied);
+        const b = Buffer.from(expected);
+        const isClientKey = a.length === b.length && import_node_crypto.default.timingSafeEqual(a, b);
+        if (!isClientKey && !adminAuth(req)) {
+          return sendJson2(res, 401, { error: { message: "Credencial local inválida", type: "authentication_error" } });
+        }
+      }
+    }
+    if (route === "/v1/models" || route === "/models") {
+      try { return sendJson2(res, 200, await getModels()); }
+      catch (e) { return sendJson2(res, 502, { error: { message: e.message, type: "upstream_error" } }); }
+    }
+    if (route.startsWith("/v1/") || route.startsWith("/api/v1/chat")) {
+      if (route === "/v1/chat/completions" || route === "/v1/completions" || route === "/v1/responses" || route === "/v1/messages") {
+        return await gatewayHandler(req, res);
+      }
+      return sendJson2(res, 404, { error: { message: `rota nao suportada: ${route}`, type: "not_found" } });
+    }
+    if (route === "/admin/api/auth" && req.method === "POST") {
+      const body = JSON.parse(await readBody2(req) || "{}");
+      const adminPassword = ensureAdminPassword();
+      const ok = Boolean(adminPassword) && body.password === adminPassword;
+      return sendJson2(res, ok ? 200 : 401, { ok });
+    }
+    if (route.startsWith("/admin/api/")) {
+      if (!adminAuth(req)) return sendJson2(res, 401, { error: "senha do painel" });
+      for (const [pattern, method, handler] of ADMIN_ROUTES) {
+        if (req.method !== method) continue;
+        const names = [];
+        const rx = new RegExp("^" + pattern.replace(/:[^/]+/g, (m2) => {
+          names.push(m2.slice(1));
+          return "([^/]+)";
+        }) + "$");
+        const m = route.match(rx);
+        if (m) {
+          req.params = {};
+          names.forEach((n, i) => {
+            req.params[n] = decodeURIComponent(m[i + 1]);
+          });
+          return await handler(req, res);
+        }
+      }
+      return sendJson2(res, 404, { error: "rota admin desconhecida" });
+    }
+    if (route === "/admin/voke-logo.png") {
+      const logoPath = import_node_path.default.join(import_node_path.default.dirname(ADMIN_HTML), "voke-logo.png");
+      res.writeHead(200, { "Content-Type": "image/png", "Cache-Control": "public, max-age=3600" });
+      return res.end(import_node_fs3.default.readFileSync(logoPath));
+    }
+    if (route === "/" || route === "/admin" || route === "/admin/") {
+      let htmlPath = ADMIN_HTML;
+      if (!import_node_fs3.default.existsSync(htmlPath)) htmlPath = ADMIN_HTML_FALLBACK;
+      const html = import_node_fs3.default.readFileSync(htmlPath);
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+      return res.end(html);
+    }
+    if (route === "/health") {
+      return sendJson2(res, 200, { status: "ok", service: "VokeProxy", keys_alive: ring.alive().length });
+    }
+    if (route.startsWith("/assets/")) {
+      const assetName = decodeURIComponent(route.slice("/assets/".length));
+      if (!assetName || assetName.includes("..") || assetName.includes("\\") || assetName.includes("/")) {
+        return sendJson2(res, 400, { error: { message: "asset inválido", type: "bad_request" } });
+      }
+      const assetPath = import_node_path3.default.join(ROOT, "assets", assetName);
+      if (!import_node_fs3.default.existsSync(assetPath)) return sendJson2(res, 404, { error: { message: "asset não encontrado", type: "not_found" } });
+      const contentType = assetName.endsWith(".glb") ? "model/gltf-binary" : "application/octet-stream";
+      res.writeHead(200, { "Content-Type": contentType, "Cache-Control": "public, max-age=3600" });
+      return res.end(import_node_fs3.default.readFileSync(assetPath));
+    }
+    sendJson2(res, 404, { error: { message: `rota desconhecida: ${route}`, type: "not_found" } });
+  } catch (e) {
+    ring.markError();
+    if (!res.headersSent) sendJson2(res, e.statusCode || 500, { error: { message: String(e.message || e), type: "internal" } });
+    else if (!res.destroyed) res.destroy(e);
+  }
+});
+if (process.env.VOKE_PARENT_PID) {
+  let shutdownInput = "";
+  process.stdin.setEncoding("utf8");
+  process.stdin.on("data", (chunk) => {
+    shutdownInput = (shutdownInput + chunk).slice(-1024);
+    if (shutdownInput.includes("shutdown\n")) {
+      for (const client of liveClients) client.end();
+      server.close(() => process.exit(0));
+      setTimeout(() => process.exit(0), 4000).unref();
+    }
+  });
+}
+server.listen(PORT, process.env.VOKE_BIND || "127.0.0.1", async () => {
+  ensureAdminPassword();
+  log(`VokeProxy em http://127.0.0.1:${PORT}/v1 | painel: http://127.0.0.1:${PORT}/admin`);
+  log(`chaves de acesso: data/admin_secret.txt`);
+  if (ring.alive().length === 0) log("farm vazia: nenhuma key viva em data/farm_keys.json");
+  else log(`farm: ${ring.alive().length} keys vivas`);
+  if (process.env.VOKE_FARM_KEEPER === "1") {
+    keepFarmFed(ring, MIN_ALIVE, pushEvent).catch((e) => log(`keeper parou: ${e.message}`));
+    log(`keeper de farm ativo (min_alive=${MIN_ALIVE})`);
+  } else {
+    log("provisionamento e renovacao automatica desativados; importe suas credenciais pelo painel");
+  }
+  if (!process.env.VOKE_CLIENT_API_KEY) {
+    log("AVISO: VOKE_CLIENT_API_KEY não definida; o proxy /v1 está aberto a quem alcançar a porta");
+  }
+});

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VokeProxy</title>
+<style>
+*{box-sizing:border-box}html,body{height:100%;margin:0;background:#18181b;color:#dfdfe5;font:13px "Segoe UI",sans-serif;overflow:hidden}
+body{display:flex;flex-direction:column}.titlebar{height:42px;flex-shrink:0;display:flex;align-items:center;border-bottom:1px solid #2c2c31;background:#202023;--wails-draggable:drag;user-select:none;gap:18px}
+.brand{display:flex;align-items:center;gap:9px;margin-left:15px;font-size:12px;font-weight:600;white-space:nowrap}.brand img{width:21px;height:21px;object-fit:contain;background:#f5f4f0;border-radius:5px;padding:3px}.version{font:9px Consolas,monospace;color:#b4a0ff;background:#2d2838;border:1px solid #4a3f5e;border-radius:3px;padding:3px 6px}.workspace-label{font-size:12px;color:#95959f;font-weight:400}.workspace-label:before{content:'/';color:#4b4b55;margin-right:15px}.status{display:none}.command{margin-left:auto;position:relative;width:355px;display:flex;align-items:center;gap:7px;height:27px;padding:0 9px;border:1px solid #414149;border-radius:5px;background:#29292e;color:#8e8e9b;--wails-draggable:no-drag}.command input{width:100%;background:none;border:0;outline:0;color:#dfdfe5;font:11px "Segoe UI",sans-serif;min-width:0}.command input::placeholder{color:#8e8e9b}.command svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.5;flex-shrink:0}.command kbd{font:9px "Segoe UI",sans-serif;white-space:nowrap}.command-results{position:absolute;top:32px;left:0;right:0;background:#252529;border:1px solid #414149;border-radius:6px;padding:5px;box-shadow:0 8px 25px #0005;z-index:10}.command-results button{display:block;width:100%;border:0;padding:8px 10px;color:#c9c9d4;background:transparent;text-align:left;font:11px "Segoe UI",sans-serif;cursor:pointer;border-radius:3px}.command-results button:hover,.command-results button:focus{background:#35303f;color:#d2c3fb}
+.controls{display:flex;height:100%;--wails-draggable:no-drag}.controls button{border:0;background:none;color:#b9becf;width:46px;cursor:pointer}.controls button:hover{background:#262b3f}.controls button.close:hover{background:#b82b37;color:white}.controls svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.2}
+iframe{width:100%;flex:1;min-height:0;border:0;background:#18181b}.loading{flex:1;display:grid;place-content:center;text-align:center;padding:32px}.loading img{width:56px;height:56px;object-fit:contain;background:#f5f4f0;border-radius:10px;padding:9px;margin:0 auto 20px}.loading h1{font-size:21px;margin:0 0 10px}.loading p{max-width:560px;line-height:1.6;color:#8b8b97;margin:0}.footer{display:none}.hidden{display:none!important}@media(max-width:900px){.command{width:280px}.workspace-label{display:none}.titlebar{gap:12px}}button:focus-visible,input:focus-visible{outline:2px solid #b4a0ff;outline-offset:-2px}
+</style>
+</head>
+<body>
+<div class="titlebar" ondblclick="window.go.main.Desktop.Maximize()">
+  <div class="brand"><img src="/voke-logo.png" alt="Voke">VokeProxy<span class="version">local</span><span class="workspace-label">Workspace</span></div>
+  <div class="status" id="status">Iniciando proxy local...</div>
+  <div class="command"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input id="command-search" placeholder="Ir para uma página..." aria-label="Ir para uma página" autocomplete="off" oninput="searchPages(this.value)" onkeydown="commandKey(event)"><kbd>Ctrl K</kbd><div id="command-results" class="command-results hidden"></div></div>
+  <div class="controls" ondblclick="event.stopPropagation()">
+    <button title="Minimizar para a bandeja" aria-label="Minimizar para a bandeja" onclick="window.go.main.Desktop.Minimize()"><svg viewBox="0 0 12 12"><path d="M1 6h10"/></svg></button>
+    <button title="Maximizar ou restaurar" aria-label="Maximizar ou restaurar" onclick="window.go.main.Desktop.Maximize()"><svg viewBox="0 0 12 12"><rect x="1.5" y="1.5" width="9" height="9"/></svg></button>
+    <button class="close" title="Fechar para a bandeja; use Sair no tray para encerrar" aria-label="Fechar para a bandeja" onclick="window.go.main.Desktop.Minimize()"><svg viewBox="0 0 12 12"><path d="m1 1 10 10M11 1 1 11"/></svg></button>
+  </div>
+</div>
+<div class="loading" id="loading"><img src="/voke-logo.png" alt="Voke"><h1>VokeProxy</h1><p id="message">Preparando o servidor e o painel. Na primeira abertura, o runtime sera extraido automaticamente.</p></div>
+<iframe class="hidden" id="panel" title="Console VokeProxy" allow="clipboard-read; clipboard-write"></iframe>
+<div class="footer"><span id="endpoint">Proxy local</span><span>Minimizar ou fechar mantem o proxy no tray. Para encerrar: tray &gt; Sair.</span></div>
+<script>
+let currentPanel = "";
+const pages = { overview: "Visão geral", playground: "Playground", accounts: "Contas", models: "Modelos", integration: "Integração", settings: "Configurações" };
+function searchPages(query) {
+  const results = document.getElementById("command-results");
+  const filtered = Object.entries(pages).filter(([, title]) => title.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
+  results.replaceChildren(...filtered.map(([view, title]) => {
+    const button = document.createElement("button"); button.textContent = title;
+    button.onclick = () => navigate(view); return button;
+  }));
+  results.classList.toggle("hidden", !query);
+}
+function navigate(view) {
+  if (!currentPanel) return;
+  document.getElementById("panel").contentWindow.postMessage({ type: "voke:navigate", view }, new URL(currentPanel).origin);
+  document.getElementById("command-search").value = "";
+  document.getElementById("command-results").classList.add("hidden");
+}
+function commandKey(event) {
+  if (event.key === "Escape") document.getElementById("command-results").classList.add("hidden");
+  if (event.key === "Enter") document.querySelector("#command-results button")?.click();
+}
+document.addEventListener("keydown", event => { if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") { event.preventDefault(); document.getElementById("command-search").focus(); } });
+window.addEventListener("message", event => {
+  if (currentPanel && event.origin === new URL(currentPanel).origin && event.source === document.getElementById("panel").contentWindow && event.data?.type === "voke:search") document.getElementById("command-search").focus();
+});
+async function refresh() {
+  try {
+    const state = await (await fetch("/desktop/state")).json();
+    if (state.error) {
+      document.getElementById("loading").classList.remove("hidden");
+      document.getElementById("panel").classList.add("hidden");
+      document.getElementById("message").textContent = state.error;
+      document.getElementById("status").textContent = "Falha ao iniciar o proxy";
+    } else if (state.panel && state.panel !== currentPanel) {
+      currentPanel = state.panel;
+      const panel = document.getElementById("panel");
+      panel.onload = () => { document.getElementById("loading").classList.add("hidden"); panel.classList.remove("hidden"); };
+      panel.src = state.panel;
+      document.getElementById("status").textContent = "Online | " + state.base;
+      document.getElementById("endpoint").textContent = state.base + "/v1";
+    }
+  } catch(error) { document.getElementById("message").textContent = error.message; }
+}
+refresh(); setInterval(refresh, 1000);
+</script>
+</body>
+</html>
