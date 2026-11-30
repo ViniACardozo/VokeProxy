@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="VokeProxy — API compatível com OpenAI, grátis. Crie sua conta, gere uma API key e use qualquer modelo via API.">
+<title>VokeProxy — API OpenAI grátis, sem cartão</title>
+<link rel="icon" href="/admin/voke-logo.png" type="image/png">
+<style>
+:root{--bg:#18181b;--surface:#202023;--surface2:#29292e;--border:#303035;--text:#dfdfe5;--muted:#8b8b97;--accent:#b4a0ff;--accent2:#c8b0f3;--green:#79d4b0;--red:#f48a97;--yellow:#dfbf7b;--cyan:#a7bde9;--font:"Segoe UI",system-ui,sans-serif;--mono:Consolas,"Cascadia Code",monospace;color-scheme:dark}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:100vh;font-size:14px}
+a{color:inherit;text-decoration:none}
+button,input,textarea,select{font:inherit}
+button{cursor:pointer;white-space:nowrap}
+header{position:sticky;top:0;z-index:50;background:rgba(24,24,27,.88);backdrop-filter:blur(12px);border-bottom:1px solid var(--border)}
+.hwrap{max-width:1080px;margin:0 auto;padding:0 20px;height:58px;display:flex;align-items:center;justify-content:space-between;gap:14px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px;letter-spacing:-.01em}
+.brand img{width:26px;height:26px;object-fit:contain;background:#f5f4f0;border-radius:5px;padding:3px}
+.brand small{color:var(--muted);font-weight:500;font-size:11px}
+.pill{display:inline-flex;align-items:center;gap:7px;font-size:11.5px;color:var(--muted);background:var(--surface);border:1px solid var(--border);border-radius:99px;padding:4px 11px}
+.pill .dot{width:8px;height:8px;border-radius:50%;background:var(--yellow);box-shadow:0 0 6px var(--yellow)}
+.pill.ok .dot{background:var(--green);box-shadow:0 0 6px var(--green)}
+.pill.bad .dot{background:var(--red);box-shadow:0 0 6px var(--red)}
+.main{max-width:1080px;margin:0 auto;padding:26px 20px 90px}
+.btn{font-size:12.5px;font-weight:600;padding:8px 15px;border-radius:9px;border:1px solid var(--border);background:var(--surface2);color:var(--text);transition:.15s}
+.btn:hover{border-color:var(--accent);color:#fff}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{background:var(--accent2)}
+.btn.danger{color:var(--red)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:18px 20px}
+.card h3{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;margin-bottom:10px}
+.sub{font-size:12px;color:var(--muted)}
+.mono{font-family:var(--mono);font-size:12px}
+.hidden{display:none!important}
+label{font-size:12px;color:var(--muted);display:block;margin-bottom:6px}
+input[type=email],input[type=password],input[type=text],input[type=number],textarea{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:var(--mono);font-size:12.5px;padding:9px 11px;outline:none}
+input:focus,textarea:focus{border-color:var(--accent)}
+select{background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:7px 10px;font-family:var(--mono);font-size:12.5px;outline:none;cursor:pointer}
+code{background:var(--surface2);border:1px solid var(--border);border-radius:5px;padding:1px 6px;font-family:var(--mono);font-size:11.5px}
+.copy-wrap{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.copy-wrap code{font-size:12px;padding:7px 10px;flex:1;min-width:0;overflow-wrap:anywhere}
+pre.block{background:#131116;border:1px solid var(--border);border-radius:10px;padding:14px 16px;overflow:auto;font:12px/1.7 var(--mono);color:var(--cyan);white-space:pre-wrap}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.05em;padding:10px 12px;border-bottom:1px solid var(--border)}
+td{padding:11px 12px;border-bottom:1px solid rgba(38,43,63,.5);font-family:var(--mono);font-size:12px}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--surface2);border:1px solid var(--accent);color:var(--text);border-radius:10px;padding:9px 16px;font-size:12.5px;z-index:100;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.spin{display:inline-block;width:13px;height:13px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px}
+@keyframes sp{to{transform:rotate(360deg)}}
+/* landing */
+.hero{padding:64px 0 30px;text-align:center;max-width:720px;margin:0 auto}
+.hero .logo{width:64px;height:64px;object-fit:contain;background:#f5f4f0;border-radius:14px;padding:10px;margin:0 auto 22px}
+.hero h1{font-size:38px;line-height:1.15;letter-spacing:-.03em;font-weight:800}
+.hero h1 span{color:var(--accent)}
+.hero p.lead{color:var(--muted);font-size:15px;line-height:1.7;margin:16px 0 26px}
+.hero-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.hero-actions .btn{padding:11px 22px;font-size:13.5px}
+.status-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:34px auto 0;max-width:640px}
+.status-cards .card{text-align:center;padding:14px}
+.status-cards .big{font-size:24px;font-weight:700;letter-spacing:-.02em}
+.status-cards .green{color:var(--green)}.status-cards .accent{color:var(--accent2)}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:44px 0 0}
+.steps .card{padding:16px 18px}
+.steps .n{font-family:var(--mono);font-size:11px;color:var(--accent);font-weight:700}
+.steps h3{font-size:14px;color:var(--text);text-transform:none;letter-spacing:0;margin:6px 0}
+.steps p{font-size:12.5px;color:var(--muted);line-height:1.6}
+.fineprint{text-align:center;color:var(--muted);font-size:11.5px;margin-top:40px;line-height:1.8}
+/* auth */
+.auth-wrap{max-width:400px;margin:52px auto}
+.auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:18px}
+.auth-card{padding:26px}
+.auth-card h2{font-size:19px;margin-bottom:4px}
+.auth-card .sub{margin-bottom:18px;display:block}
+.auth-card form{display:flex;flex-direction:column;gap:12px}
+.auth-card .btn{width:100%;padding:10px}
+.err{color:var(--red);font-size:12.5px;min-height:16px;margin-top:10px}
+.key-banner{background:rgba(121,212,176,.08);border:1px solid rgba(121,212,176,.35);border-radius:12px;padding:14px 16px;margin-top:16px}
+.key-banner h3{color:var(--green);margin-bottom:8px}
+/* dashboard */
+.dash-nav{display:flex;gap:4px;margin:18px 0 20px;border-bottom:1px solid var(--border);padding-bottom:0}
+.dash-nav button{background:none;border:none;color:var(--muted);font-size:13px;font-weight:500;padding:9px 14px;border-radius:8px 8px 0 0}
+.dash-nav button.active{color:var(--text);background:var(--surface2)}
+.dash-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+.dash-head h1{font-size:22px;letter-spacing:-.02em}
+.dash-head .sub{margin-top:4px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.usage-num{font-size:30px;font-weight:700;letter-spacing:-.02em}
+.usage-bar{height:6px;background:var(--surface2);border-radius:3px;overflow:hidden;margin-top:8px}
+.usage-bar div{height:100%;background:var(--accent);border-radius:3px;transition:width .4s}
+/* playground */
+.pg{display:grid;grid-template-columns:250px 1fr;gap:16px;height:calc(100vh - 280px);min-height:440px}
+@media(max-width:900px){.pg{grid-template-columns:1fr;height:auto}.grid2,.status-cards,.steps{grid-template-columns:1fr}}
+.chat{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden}
+.chat-head{padding:11px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.chat-head strong{font-size:13px;display:flex;align-items:center;gap:7px}
+#thread{flex:1;overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:13px}
+.msg{max-width:85%;padding:10px 14px;border-radius:14px;font-size:13.5px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
+.msg.user{align-self:flex-end;background:var(--accent);color:#fff;border-bottom-right-radius:4px}
+.msg.assistant{align-self:flex-start;background:var(--surface2);border:1px solid var(--border);border-bottom-left-radius:4px}
+.msg .reason{color:var(--muted);font-size:11.5px;font-style:italic;margin-bottom:6px}
+.msg-body{white-space:pre-wrap}
+.code-block{border:1px solid #37303f;border-radius:9px;margin:10px 0;overflow:hidden;white-space:normal}
+.code-head{padding:5px 11px;background:#24202b;font:10px var(--mono);color:#9d8daf}
+.code-block pre{margin:0;padding:12px 14px;background:#131116;color:#d8cfe5;white-space:pre;overflow:auto;font:12px/1.7 var(--mono)}
+.msg-body code:not(pre code){padding:2px 5px;background:#2a2432;color:#cdb9f3;border:0}
+.msg-body strong{color:#eee7f7}
+.msg-body h2{font-size:16px;line-height:1.4;margin:14px 0 6px;white-space:normal}
+.chat-welcome{text-align:center;color:var(--muted);padding:40px 20px;font-size:13px}
+.chat-welcome img{width:40px;height:40px;object-fit:contain;background:#f5f4f0;border-radius:9px;padding:6px;margin-bottom:12px}
+.inputbar{padding:11px 13px;border-top:1px solid var(--border);display:flex;gap:9px}
+textarea#prompt{flex:1;background:var(--surface2);border:1px solid var(--border);border-radius:10px;color:var(--text);font-family:inherit;font-size:13.5px;padding:9px 12px;resize:none;outline:none;min-height:42px;max-height:130px}
+textarea#prompt:focus{border-color:var(--accent)}
+.cfg{display:flex;flex-direction:column;gap:10px;overflow-y:auto}
+.cfg .card{padding:13px 15px}
+.cfg label span{float:right;color:var(--text);font-family:var(--mono)}
+footer{border-top:1px solid var(--border);padding:18px 20px;text-align:center;color:var(--muted);font-size:11.5px}
+</style>
+</head>
+<body>
+<header>
+  <div class="hwrap">
+    <a class="brand" href="#/"><img src="/admin/voke-logo.png" alt="Voke"><span>VokeProxy</span></a>
+    <div class="row" style="gap:10px">
+      <span class="pill" id="pill"><span class="dot"></span><span id="pill-text">verificando…</span></span>
+      <span id="nav-loggedout" class="row" style="gap:8px">
+        <button class="btn" onclick="location.hash='#/login'">Entrar</button>
+        <button class="btn primary" onclick="location.hash='#/register'">Criar conta grátis</button>
+      </span>
+      <span id="nav-logged" class="hidden row" style="gap:8px">
+        <span class="sub mono" id="who"></span>
+        <button class="btn" onclick="logout()">Sair</button>
+      </span>
+    </div>
+  </div>
+</header>
+
+<div class="main">
+  <!-- LANDING -->
+  <section id="view-landing" class="hidden">
+    <div class="hero">
+      <img class="logo" src="/admin/voke-logo.png" alt="Voke">
+      <h1>API compatível com OpenAI.<br><span>Grátis. Sem cartão.</span></h1>
+      <p class="lead">Crie sua conta em segundos, gere uma API key e chame qualquer modelo no seu código, no Cursor, no seu agente — exatamente como a API da OpenAI. O servidor roda 24/7 e renova as chaves de upstream automaticamente.</p>
+      <div class="hero-actions">
+        <button class="btn primary" onclick="location.hash='#/register'">Criar conta grátis</button>
+        <button class="btn" onclick="location.hash='#/login'">Já tenho conta</button>
+      </div>
+      <div class="status-cards">
+        <div class="card"><div class="sub" style="margin-bottom:4px">Chaves ativas</div><div class="big green" id="st-keys">—</div></div>
+        <div class="card"><div class="sub" style="margin-bottom:4px">Usuários</div><div class="big accent" id="st-users">—</div></div>
+        <div class="card"><div class="sub" style="margin-bottom:4px">Uptime</div><div class="big" id="st-uptime">—</div></div>
+      </div>
+    </div>
+    <div class="steps">
+      <div class="card"><div class="n">01</div><h3>Crie sua conta</h3><p>Só e-mail e senha. Sem cartão, sem cadastro no provedor, sem espera.</p></div>
+      <div class="card"><div class="n">02</div><h3>Copie sua API key</h3><p>Gerada na hora, no padrão <code>vk_live_…</code>. Gerencie até 5 chaves por conta.</p></div>
+      <div class="card"><div class="n">03</div><h3>Use onde quiser</h3><p>Aponte a base URL <code>/v1</code> para o Cursor, OpenAI SDK, LangChain, n8n ou o seu código.</p></div>
+    </div>
+    <div class="card" style="margin-top:26px">
+      <h3>Teste em 10 segundos</h3>
+      <div class="copy-wrap" style="margin-bottom:10px"><code id="landing-base">https://…/v1</code><button class="btn" onclick="copyText(document.getElementById('landing-base').textContent,this)">Copiar base URL</button></div>
+      <pre class="block" id="landing-curl"></pre>
+    </div>
+    <p class="fineprint">Plano gratuito: <span id="fine-limits">…</span> por dia. Os limites visíveis na sua conta.<br>Construído para rodar 24/7 — as chaves de upstream expiram a cada 3h e são renovadas automaticamente pelo servidor.</p>
+  </section>
+
+  <!-- AUTH -->
+  <section id="view-auth" class="hidden">
+    <div class="auth-wrap">
+      <div class="auth-tabs">
+        <button class="btn" id="tab-login" onclick="showAuth('login')">Entrar</button>
+        <button class="btn" id="tab-register" onclick="showAuth('register')">Criar conta</button>
+      </div>
+      <div class="card auth-card" id="auth-login">
+        <h2>Entrar</h2>
+        <span class="sub">Acesse suas chaves e o playground.</span>
+        <form onsubmit="event.preventDefault();doLogin()">
+          <div><label for="li-email">E-mail</label><input type="email" id="li-email" autocomplete="email" required></div>
+          <div><label for="li-pass">Senha</label><input type="password" id="li-pass" autocomplete="current-password" required></div>
+          <button class="btn primary" type="submit">Entrar</button>
+        </form>
+        <p class="err" id="login-err"></p>
+      </div>
+      <div class="card auth-card hidden" id="auth-register">
+        <h2>Criar conta grátis</h2>
+        <span class="sub">Sua API key é gerada na hora.</span>
+        <form onsubmit="event.preventDefault();doRegister()">
+          <div><label for="rg-email">E-mail</label><input type="email" id="rg-email" autocomplete="email" required></div>
+          <div><label for="rg-pass">Senha <span style="float:none;color:var(--muted);font-size:11px">(mínimo 8 caracteres)</span></label><input type="password" id="rg-pass" minlength="8" autocomplete="new-password" required></div>
+          <button class="btn primary" type="submit">Criar conta</button>
+        </form>
+        <p class="err" id="register-err"></p>
+        <div class="key-banner hidden" id="new-key-banner">
+          <h3>Conta criada — sua API key:</h3>
+          <div class="copy-wrap"><code id="new-key-value"></code><button class="btn primary" onclick="copyText(document.getElementById('new-key-value').textContent,this)">Copiar</button></div>
+          <p class="sub" style="margin-top:8px">Guarde-a bem: ela autentica todas as suas chamadas na <code id="new-key-base"></code>.</p>
+          <div class="row" style="margin-top:12px"><button class="btn primary" onclick="enterDash()">Ir para o painel</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- DASH: CHAVES -->
+  <section id="view-keys" class="hidden">
+    <div class="dash-head">
+      <div><h1>Suas API keys</h1><span class="sub">Chave no padrão <code>vk_live_…</code> — use no campo <code>api_key</code> de qualquer cliente OpenAI.</span></div>
+      <button class="btn primary" id="new-key-btn" onclick="createKey()">Nova chave</button>
+    </div>
+    <div class="card" style="padding:0;overflow:auto">
+      <table><thead><tr><th>Chave</th><th>Criada</th><th></th></tr></thead><tbody id="keys-table"></tbody></table>
+    </div>
+    <div class="key-banner hidden" id="created-key-box" style="margin-top:14px">
+      <h3>Nova chave criada — copie agora:</h3>
+      <div class="copy-wrap"><code id="created-key-value"></code><button class="btn primary" onclick="copyText(document.getElementById('created-key-value').textContent,this)">Copiar</button></div>
+      <button class="btn" style="margin-top:10px" onclick="document.getElementById('created-key-box').classList.add('hidden')">Fechar</button>
+    </div>
+  </section>
+
+  <!-- DASH: PLAYGROUND -->
+  <section id="view-playground" class="hidden">
+    <div class="pg">
+      <div class="cfg">
+        <div class="card"><label>Modelo</label><select id="pg-model" aria-label="Modelo"></select></div>
+        <div class="card"><label>Temperature <span id="temp-v">0.7</span></label><input type="range" id="pg-temp" min="0" max="2" step="0.1" value="0.7" style="width:100%" oninput="document.getElementById('temp-v').textContent=this.value"></div>
+        <div class="card"><label>Max tokens <span style="text-transform:none;letter-spacing:0">(resposta + raciocínio)</span></label><input type="number" id="pg-max" value="8192" min="1024" max="128000"></div>
+        <div class="card"><label for="pg-sys">System prompt</label><textarea id="pg-sys" style="min-height:70px" placeholder="Você é um assistente..."></textarea></div>
+        <div class="card"><label>Streaming</label><div class="row"><input type="checkbox" id="pg-stream" checked style="width:auto"> <span class="sub">SSE, token a token</span></div></div>
+        <div class="card"><label for="pg-key">Chave usada</label><select id="pg-key" aria-label="Chave usada no playground"></select></div>
+      </div>
+      <div class="chat">
+        <div class="chat-head">
+          <strong>Playground</strong>
+          <button class="btn" id="clear-thread" onclick="clearThread()">Nova conversa</button>
+        </div>
+        <div id="thread" role="log" aria-label="Mensagens do playground"></div>
+        <div class="inputbar">
+          <label for="prompt" class="hidden">Mensagem</label>
+          <textarea id="prompt" placeholder="Pergunte qualquer coisa..." onkeydown="promptKey(event)"></textarea>
+          <button class="btn hidden" id="stop" onclick="chatAbort?.abort()">Parar</button>
+          <button class="btn primary" id="send" onclick="sendMsg()">Enviar</button>
+        </div>
+      </div>
+    </div>
+    <p class="sub" id="chat-status" style="margin-top:8px">Escolha um modelo para começar</p>
+  </section>
+
+  <!-- DASH: INTEGRAÇÃO -->
+  <section id="view-integration" class="hidden">
+    <div class="dash-head"><div><h1>Integração</h1><span class="sub">Sua key + esta base URL. Funciona em qualquer cliente compatível com OpenAI.</span></div></div>
+    <div class="card" style="margin-bottom:16px">
+      <h3>Base URL</h3>
+      <div class="copy-wrap"><code id="int-base"></code><button class="btn" onclick="copyText(document.getElementById('int-base').textContent,this)">Copiar</button></div>
+      <p class="sub" style="margin-top:10px">Sua chave: <code id="int-key"></code></p>
+    </div>
+    <div class="grid2">
+      <div class="card"><h3>cURL</h3><pre class="block" id="snip-curl"></pre></div>
+      <div class="card"><h3>Python (openai)</h3><pre class="block" id="snip-py"></pre></div>
+      <div class="card"><h3>JavaScript (openai)</h3><pre class="block" id="snip-js"></pre></div>
+      <div class="card"><h3>Cursor / IDEs</h3><pre class="block" id="snip-ide"></pre></div>
+    </div>
+  </section>
+
+  <!-- DASH: USO -->
+  <section id="view-usage" class="hidden">
+    <div class="dash-head"><div><h1>Uso do dia</h1><span class="sub">Contadores reiniciam à meia-noite (UTC).</span></div><button class="btn" onclick="loadUsage()">Atualizar</button></div>
+    <div class="grid2">
+      <div class="card"><h3>Requisições hoje</h3><div class="usage-num" id="u-req">—</div><div class="usage-bar"><div id="u-req-bar" style="width:0%"></div></div><p class="sub" id="u-req-sub"></p></div>
+      <div class="card"><h3>Tokens hoje</h3><div class="usage-num" id="u-tok">—</div><div class="usage-bar"><div id="u-tok-bar" style="width:0%"></div></div><p class="sub" id="u-tok-sub"></p></div>
+      <div class="card"><h3>Total de requisições</h3><div class="usage-num" id="u-total">—</div></div>
+      <div class="card"><h3>Seus limites</h3><p class="sub" id="u-limits" style="line-height:1.9"></p></div>
+    </div>
+  </section>
+</div>
+
+<footer>VokeProxy — proxy 24/7 · <span id="foot-keys">—</span> chaves de upstream ativas · painel do operador: <a href="/admin" style="color:var(--accent)">/admin</a></footer>
+<div class="toast hidden" id="toast" role="status"></div>
+
+<script>
+const API = location.origin;
+const BASE_URL = API + "/v1";
+let TOKEN = localStorage.getItem("vk_token") || "";
+let ME = null;
+let MODELS = [];
+let THREAD = [];
+let sending = false;
+let chatAbort = null;
+let toastTimer;
+
+function toast(text) {
+  const node = document.getElementById("toast");
+  node.textContent = text;
+  node.classList.remove("hidden");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => node.classList.add("hidden"), 4000);
+}
+function escapeHtml(s) {
+  return String(s || "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+async function copyText(t, btn) {
+  try { await navigator.clipboard.writeText(t); toast("Copiado para a área de transferência."); }
+  catch { toast("Selecione o texto e use Ctrl+C."); }
+}
+function setPill(ok, text) {
+  const p = document.getElementById("pill");
+  p.className = "pill " + (ok ? "ok" : "");
+  document.getElementById("pill-text").textContent = text;
+}
+
+// ---------- status (landing + header) ----------
+async function loadStatus() {
+  try {
+    const r = await fetch(API + "/api/public/health");
+    if (!r.ok) throw new Error("health " + r.status);
+    const d = await r.json();
+    document.getElementById("st-keys").textContent = d.keys_alive;
+    document.getElementById("st-users").textContent = d.users;
+    const up = d.uptime_s;
+    document.getElementById("st-uptime").textContent = up >= 3600 ? Math.floor(up / 3600) + "h" : Math.floor(up / 60) + "m";
+    document.getElementById("foot-keys").textContent = d.keys_alive;
+    setPill(d.keys_alive > 0, d.keys_alive + " chaves ativas" + (d.farm_keeper ? " · renovação automática" : ""));
+    if (d.keys_alive === 0) setPill(false, "farm em repôso — as chaves renovam automaticamente");
+  } catch {
+    setPill(false, "servidor offline");
+  }
+}
+async function loadLandingLimits() {
+  try {
+    const r = await fetch(API + "/api/public/health");
+    const d = await r.json();
+    document.getElementById("fine-limits").textContent = "até 400 requisições e 4M tokens/dia, 20 req/min";
+  } catch {}
+  document.getElementById("landing-base").textContent = BASE_URL;
+  document.getElementById("landing-curl").textContent =
+`curl -X POST ${BASE_URL}/chat/completions \\
+  -H "Content-Type: application/json" \\
+  -H "Authorization: Bearer SUA_API_KEY" \\
+  -d '{"model":"deepseek-v4-pro","messages":[{"role":"user","content":"oi"}]}'`;
+}
+
+// ---------- auth ----------
+async function api(path, opts = {}) {
+  const r = await fetch(API + path, {
+    headers: { "Content-Type": "application/json", ...(TOKEN ? { Authorization: "Bearer " + TOKEN } : {}), ...(opts.headers || {}) },
+    ...opts
+  });
+  let d = {};
+  try { d = await r.json(); } catch {}
+  if (!r.ok) throw new Error(d.error || ("HTTP " + r.status));
+  return d;
+}
+function doLogin() {
+  const email = document.getElementById("li-email").value.trim();
+  const password = document.getElementById("li-pass").value;
+  document.getElementById("login-err").textContent = "";
+  fetch(API + "/api/public/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password }) })
+    .then(r => r.json().then(d => ({ ok: r.ok, d })))
+    .then(({ ok, d }) => {
+      if (!ok) { document.getElementById("login-err").textContent = d.error || "falha"; return; }
+      TOKEN = d.token;
+      localStorage.setItem("vk_token", TOKEN);
+      enterDash();
+    })
+    .catch(e => { document.getElementById("login-err").textContent = e.message; });
+}
+function doRegister() {
+  const email = document.getElementById("rg-email").value.trim();
+  const password = document.getElementById("rg-pass").value;
+  document.getElementById("register-err").textContent = "";
+  fetch(API + "/api/public/register", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password }) })
+    .then(r => r.json().then(d => ({ ok: r.ok, d })))
+    .then(({ ok, d }) => {
+      if (!ok) { document.getElementById("register-err").textContent = d.error || "falha"; return; }
+      TOKEN = d.token;
+      localStorage.setItem("vk_token", TOKEN);
+      localStorage.setItem("vk_active_key", d.key);
+      document.getElementById("new-key-value").textContent = d.key;
+      document.getElementById("new-key-base").textContent = BASE_URL;
+      document.getElementById("new-key-banner").classList.remove("hidden");
+    })
+    .catch(e => { document.getElementById("register-err").textContent = e.message; });
+}
+function showAuth(which) {
+  document.getElementById("auth-login").classList.toggle("hidden", which !== "login");
+  document.getElementById("auth-register").classList.toggle("hidden", which !== "register");
+  document.getElementById("tab-login").classList.toggle("primary", which === "login");
+  document.getElementById("tab-register").classList.toggle("primary", which === "register");
+  document.getElementById("tab-login").classList.toggle("btn", true);
+  document.getElementById("tab-register").classList.toggle("btn", true);
+}
+function enterDash() { location.hash = "#/keys"; }
+function logout() {
+  TOKEN = "";
+  ME = null;
+  localStorage.removeItem("vk_token");
+  location.hash = "#/";
+  route();
+}
+async function loadMe() {
+  ME = await api("/api/public/me");
+  document.getElementById("who").textContent = ME.user.email;
+}
+
+// ---------- keys ----------
+async function loadKeys() {
+  await loadMe();
+  const active = localStorage.getItem("vk_active_key") || ME.keys[ME.keys.length - 1]?.key;
+  const tb = document.getElementById("keys-table");
+  tb.innerHTML = ME.keys.map(k => {
+    const isSel = k.key === active;
+    return `<tr><td>${isSel ? "vk_live_…<b style='color:var(--green)'>ativa no playground</b>" : escapeHtml(k.key.slice(0, 12) + "…" + k.key.slice(-4))}</td>
+    <td>${new Date(k.created).toLocaleDateString("pt-BR")}</td>
+    <td style="white-space:nowrap">
+      ${!isSel ? `<button class="btn" onclick="useKey('${k.key}')">Usar</button> ` : ""}
+      <button class="btn danger" onclick="deleteKey('${k.id}','${escapeHtml(k.key.slice(-4))}')">Remover</button>
+    </td></tr>`;
+  }).join("") || '<tr><td colspan="3" class="sub">Nenhuma chave — crie uma ao lado.</td></tr>';
+  const sel = document.getElementById("pg-key");
+  sel.innerHTML = ME.keys.map(k => `<option value="${k.key}">${escapeHtml(k.key.slice(0, 14) + "…" + k.key.slice(-4))}</option>`).join("");
+  if ([...sel.options].some(o => o.value === active)) sel.value = active;
+  else if (sel.options.length) sel.selectedIndex = sel.options.length - 1;
+  document.getElementById("int-key").textContent = sel.value || "(sem chave)";
+  renderSnippets();
+}
+function useKey(full) {
+  localStorage.setItem("vk_active_key", full);
+  run(loadKeys);
+}
+async function createKey() {
+  const btn = document.getElementById("new-key-btn");
+  btn.disabled = true;
+  try {
+    const d = await api("/api/public/keys", { method: "POST", body: "{}" });
+    document.getElementById("created-key-value").textContent = d.key;
+    document.getElementById("created-key-box").classList.remove("hidden");
+    localStorage.setItem("vk_active_key", d.key);
+    await loadKeys();
+  } catch (e) { toast(e.message); }
+  finally { btn.disabled = false; }
+}
+async function deleteKey(id, tail) {
+  if (!confirm("Remover a chave terminando em " + tail + "? Clientes usando-a deixam de funcionar.")) return;
+  try {
+    await api("/api/public/keys/" + id, { method: "DELETE" });
+    toast("Chave removida.");
+    await loadKeys();
+  } catch (e) { toast(e.message); }
+}
+
+// ---------- integration ----------
+function renderSnippets() {
+  const key = document.getElementById("pg-key").value || "SUA_API_KEY";
+  document.getElementById("int-base").textContent = BASE_URL;
+  document.getElementById("snip-curl").textContent =
+`curl -X POST ${BASE_URL}/chat/completions \\
+  -H "Content-Type: application/json" \\
+  -H "Authorization: Bearer ${key}" \\
+  -d '{"model":"deepseek-v4-pro","messages":[{"role":"user","content":"oi"}]}'`;
+  document.getElementById("snip-py").textContent =
+`from openai import OpenAI
+client = OpenAI(
+    api_key="${key}",
+    base_url="${BASE_URL}",
+)
+r = client.chat.completions.create(
+    model="deepseek-v4-pro",
+    messages=[{"role": "user", "content": "oi"}],
+)
+print(r.choices[0].message.content)`;
+  document.getElementById("snip-js").textContent =
+`import OpenAI from "openai";
+const client = new OpenAI({
+  apiKey: "${key}",
+  baseURL: "${BASE_URL}",
+});
+const r = await client.chat.completions.create({
+  model: "deepseek-v4-pro",
+  messages: [{ role: "user", content: "oi" }],
+});
+console.log(r.choices[0].message.content);`;
+  document.getElementById("snip-ide").textContent =
+`Base URL: ${BASE_URL}
+API key: ${key.slice(0, 14)}… (sua chave completa)
+Modelos: veja a aba Playground — qualquer id do catálogo funciona.`;
+}
+
+// ---------- usage ----------
+function fmtTok(n) {
+  if (n >= 1e6) return (n / 1e6).toFixed(1) + "M";
+  if (n >= 1e3) return (n / 1e3).toFixed(1) + "k";
+  return String(n);
+}
+async function loadUsage() {
+  try {
+    const d = await api("/api/public/usage");
+    const u = d.usage;
+    const l = u.limits;
+    document.getElementById("u-req").textContent = u.today_req + " / " + l.day_req;
+    document.getElementById("u-req-bar").style.width = Math.min(100, u.today_req / l.day_req * 100) + "%";
+    document.getElementById("u-req-sub").textContent = "restantes hoje: " + Math.max(0, l.day_req - u.today_req);
+    document.getElementById("u-tok").textContent = fmtTok(u.today_tokens) + " / " + fmtTok(l.day_tokens);
+    document.getElementById("u-tok-bar").style.width = Math.min(100, u.today_tokens / l.day_tokens * 100) + "%";
+    document.getElementById("u-tok-sub").textContent = "input + output (estimativa em streaming)";
+    document.getElementById("u-total").textContent = u.total_req;
+    document.getElementById("u-limits").innerHTML =
+      `Por minuto: <b>${l.rpm} requisições</b><br>Por dia: <b>${l.day_req} requisições</b><br>Por dia: <b>${fmtTok(l.day_tokens)} tokens</b><br>Máx. de chaves: 5 por conta`;
+  } catch (e) { toast(e.message); }
+}
+
+// ---------- models ----------
+async function loadModels() {
+  try {
+    const r = await fetch(API + "/api/public/models");
+    if (!r.ok) throw new Error("modelos: HTTP " + r.status);
+    const d = await r.json();
+    MODELS = d.data || [];
+    const sel = document.getElementById("pg-model");
+    const prev = sel.value;
+    sel.innerHTML = MODELS.map(m => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.id)}</option>`).join("");
+    if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
+    else if (sel.options.length) sel.selectedIndex = 0;
+    document.getElementById("chat-status").textContent = MODELS.length ? "Pronto — escolha um modelo e mande a primeira mensagem." : "Nenhum modelo disponível no momento.";
+  } catch (e) {
+    document.getElementById("chat-status").textContent = e.message;
+  }
+}
+
+// ---------- playground ----------
+function activeKey() {
+  const sel = document.getElementById("pg-key");
+  return sel?.value || localStorage.getItem("vk_active_key") || "";
+}
+async function sendMsg() {
+  if (sending) return;
+  const input = document.getElementById("prompt");
+  const text = input.value.trim();
+  if (!text) return;
+  const model = document.getElementById("pg-model").value;
+  if (!model) { toast("Aguarde o catálogo de modelos carregar."); return; }
+  const key = activeKey();
+  if (!key) { toast("Crie uma chave na aba Chaves."); return; }
+  input.value = "";
+  THREAD.push({ role: "user", content: text });
+  renderThread();
+  const temp = parseFloat(document.getElementById("pg-temp").value);
+  const max = parseInt(document.getElementById("pg-max").value || "8192", 10);
+  const stream = document.getElementById("pg-stream").checked;
+  const sys = document.getElementById("pg-sys").value.trim();
+  const history = THREAD.filter(m => !m.error && !m.cancelled && m.content).map(({ role, content }) => ({ role, content }));
+  const messages = sys ? [{ role: "system", content: sys }, ...history] : history;
+  sending = true;
+  document.getElementById("send").classList.add("hidden");
+  document.getElementById("stop").classList.remove("hidden");
+  document.getElementById("chat-status").textContent = "Aguardando resposta…";
+  chatAbort = new AbortController();
+  const assistant = { role: "assistant", content: "", reasoning: "" };
+  THREAD.push(assistant);
+  const node = renderThread();
+  try {
+    const r = await fetch(BASE_URL + "/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + key },
+      body: JSON.stringify({ model, messages, temperature: temp, max_tokens: max, stream }),
+      signal: chatAbort.signal
+    });
+    if (!r.ok) {
+      const err = await r.json().catch(() => ({}));
+      assistant.content = "ERRO " + r.status + ": " + (err.error?.message || "falhou");
+      assistant.error = true;
+      renderThread();
+    } else if (stream) {
+      const reader = r.body.getReader();
+      const dec = new TextDecoder();
+      let buf = "";
+      let done = false;
+      for (;;) {
+        const { done: end, value } = await reader.read();
+        if (end) { buf += dec.decode(); break; }
+        buf += dec.decode(value, { stream: true });
+        const lines = buf.split("\n");
+        buf = lines.pop();
+        for (const line of lines) {
+          if (!line.startsWith("data: ")) continue;
+          const payload = line.slice(6).trim();
+          if (payload === "[DONE]") { done = true; continue; }
+          try {
+            const d2 = JSON.parse(payload);
+            if (d2.error) { assistant.error = true; assistant.content += "\nERRO: " + (d2.error.message || "falha upstream"); renderThread(node, assistant); continue; }
+            const delta = d2.choices?.[0]?.delta || {};
+            const reasoning = delta.reasoning_content || delta.reasoning || delta.thinking || "";
+            if (reasoning) assistant.reasoning += reasoning;
+            if (delta.content) assistant.content += delta.content;
+            renderThread(node, assistant);
+          } catch {}
+        }
+      }
+      if (!done && !assistant.content.startsWith("ERRO")) {
+        assistant.content += (assistant.content ? "\n" : "") + "[stream interrompido; resposta pode estar incompleta]";
+      }
+    } else {
+      const d2 = await r.json();
+      if (d2.error) throw new Error(d2.error.message || "falha upstream");
+      assistant.content = d2.choices?.[0]?.message?.content || "";
+      assistant.reasoning = d2.choices?.[0]?.message?.reasoning_content || d2.choices?.[0]?.message?.reasoning || "";
+      renderThread(node, assistant);
+    }
+  } catch (e) {
+    if (e.name === "AbortError") { assistant.cancelled = true; assistant.content += "\n[Interrompida]"; }
+    else { assistant.error = true; assistant.content += "\nERRO: " + e.message; }
+    renderThread(node, assistant);
+  }
+  sending = false;
+  chatAbort = null;
+  document.getElementById("send").classList.remove("hidden");
+  document.getElementById("stop").classList.add("hidden");
+  document.getElementById("chat-status").textContent = assistant.error ? "A requisição falhou — veja a mensagem acima." : "Concluído.";
+  renderThread();
+}
+function renderThread(node, message) {
+  const thread = document.getElementById("thread");
+  if (node && message) {
+    node.className = "msg assistant";
+    node.innerHTML = (message.reasoning ? `<details class="reason"><summary>Raciocínio</summary>${escapeHtml(message.reasoning)}</details>` : "") + `<div class="msg-body">${renderContent(message.content)}</div>` + (sending ? `<span class="spin"></span>` : "");
+    thread.scrollTop = thread.scrollHeight;
+    return node;
+  }
+  thread.innerHTML = "";
+  if (!THREAD.length) {
+    thread.innerHTML = '<div class="chat-welcome"><img src="/admin/voke-logo.png" alt=""><div>Como posso ajudar?<br>Escolha um modelo e envie sua primeira mensagem.</div></div>';
+    return null;
+  }
+  for (const m of THREAD) {
+    const div = document.createElement("div");
+    div.className = "msg " + m.role;
+    div.innerHTML = (m.role === "assistant" && m.reasoning ? `<details class="reason"><summary>Raciocínio</summary>${escapeHtml(m.reasoning)}</details>` : "") + `<div class="msg-body">${m.role === "user" ? escapeHtml(m.content) : renderContent(m.content)}</div>`;
+    thread.appendChild(div);
+  }
+  thread.scrollTop = thread.scrollHeight;
+  return thread.lastElementChild;
+}
+function renderContent(content) {
+  return String(content || "").split(/(```[\s\S]*?```)/g).map(part => {
+    if (part.startsWith("```")) {
+      const nl = part.indexOf("\n");
+      const lang = nl === -1 ? "code" : part.slice(3, nl).trim();
+      const code = nl === -1 ? part.slice(3, -3) : part.slice(nl + 1, -3);
+      return `<div class="code-block"><div class="code-head">${escapeHtml(lang || "code")}</div><pre>${escapeHtml(code)}</pre></div>`;
+    }
+    return escapeHtml(part).replace(/`([^`\n]+)`/g, "<code>$1</code>").replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>").replace(/^#{1,3} (.+)$/gm, "<h2>$1</h2>");
+  }).join("");
+}
+function clearThread() { if (sending) return; THREAD = []; renderThread(); }
+function promptKey(e) { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMsg(); } }
+function run(fn) { fn().catch(e => toast(e.message)); }
+
+// ---------- routing ----------
+function show(view) {
+  document.querySelectorAll(".main > section").forEach(s => s.classList.add("hidden"));
+  document.getElementById("view-" + view).classList.remove("hidden");
+  const logged = view !== "landing" && view !== "auth";
+  document.getElementById("nav-loggedout").classList.toggle("hidden", logged);
+  document.getElementById("nav-logged").classList.toggle("hidden", !logged);
+}
+function route() {
+  const h = (location.hash || "#/").replace(/^#/, "");
+  if (h === "/login") { show("auth"); showAuth("login"); return; }
+  if (h === "/register") { show("auth"); showAuth("register"); return; }
+  if (["/keys", "/playground", "/integration", "/usage"].includes(h)) {
+    if (!TOKEN) { location.hash = "#/login"; return; }
+    show(h.slice(1));
+    run(async () => {
+      await loadMe();
+      if (h === "/keys") await loadKeys();
+      if (h === "/playground") { await loadKeys(); await loadModels(); renderThread(); }
+      if (h === "/integration") await loadKeys();
+      if (h === "/usage") await loadUsage();
+    });
+    return;
+  }
+  if (TOKEN) { location.hash = "#/keys"; return; }
+  show("landing");
+  loadLandingLimits();
+}
+window.addEventListener("hashchange", route);
+setInterval(loadStatus, 20000);
+window.addEventListener("beforeunload", () => chatAbort?.abort());
+loadStatus();
+route();
+</script>
+</body>
+</html>

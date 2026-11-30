@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: vokeproxy
+    runtime: node
+    nodeVersion: "22"
+    plan: free
+    regions: [lhr1]
+    buildCommand: npm install --omit=dev
+    startCommand: node server.cjs
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PORT
+        value: "10000"
+      - key: VOKE_PORT
+        value: "10000"
+      - key: VOKE_BIND
+        value: "0.0.0.0"
+      - key: VOKE_FARM_KEEPER
+        value: "1"
+      - key: VOKE_PUBLIC
+        value: "1"
+      - key: VOKE_CORS_ORIGIN
+        value: "*"
+      - key: VOKE_MIN_ALIVE
+        value: "5"

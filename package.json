@@ -1,0 +1,12 @@
+{
+  "name": "vokeproxy",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Proxy 24/7 compatível com a API OpenAI, com farm de chaves grátis e contas públicas",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.cjs"
+  }
+}

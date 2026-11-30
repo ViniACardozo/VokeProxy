@@ -51,7 +51,7 @@ function ensureAdminPassword() {
 function log(msg) {
   console.log(`[${(/* @__PURE__ */ new Date()).toISOString().slice(11, 19)}] ${msg}`);
 }
-var import_node_crypto, import_node_fs, import_node_path, import_meta, HERE, ROOT, UPSTREAM, DATA_DIR, ADMIN_HTML, ADMIN_HTML_FALLBACK, PORT, MIN_ALIVE;
+var import_node_crypto, import_node_fs, import_node_path, import_meta, HERE, ROOT, UPSTREAM, DATA_DIR, ADMIN_HTML, ADMIN_HTML_FALLBACK, PUBLIC_HTML, PORT, MIN_ALIVE;
 var init_voke_config = __esm({
   "src/voke_config.mjs"() {
     import_node_crypto = __toESM(require("node:crypto"), 1);
@@ -64,7 +64,8 @@ var init_voke_config = __esm({
     DATA_DIR = process.env.VOKE_DATA_DIR || import_node_path.default.join(ROOT, "data");
     ADMIN_HTML = process.env.VOKE_ADMIN_HTML || import_node_path.default.join(ROOT, "admin", "dashboard.html");
     ADMIN_HTML_FALLBACK = import_node_path.default.join(ROOT, "src", "admin", "dashboard.html");
-    PORT = parseInt(process.env.VOKE_PORT || "8899", 10);
+    PUBLIC_HTML = process.env.VOKE_PUBLIC_HTML || import_node_path.default.join(ROOT, "public", "index.html");
+    PORT = parseInt(process.env.VOKE_PORT || process.env.PORT || "8899", 10);
     MIN_ALIVE = parseInt(process.env.VOKE_MIN_ALIVE || "3", 10);
     __name(ensureAdminPassword, "ensureAdminPassword");
     __name(log, "log");
@@ -589,6 +590,7 @@ function makeGatewayHandler(ring2, modelsCache2, onEvent = () => {
             await sleep(backoffMs(retryCount++));
             continue;
           }
+          if (req.__publicUser) req.__publicStream = true;
           try {
             return await relayStream(req, res, upstream, key, ring2, peek, peekReader);
           } catch (e) {
@@ -604,6 +606,13 @@ function makeGatewayHandler(ring2, modelsCache2, onEvent = () => {
         }
         const data2 = Buffer.from(await upstream.arrayBuffer());
         const data2Text = data2.toString("utf8");
+        if (req.__publicUser) {
+          try {
+            req.__publicUsage = JSON.parse(data2Text)?.usage || null;
+          } catch {
+            req.__publicUsage = null;
+          }
+        }
         if (payload && requestBody === body && isReasoningLimitError(data2Text)) {
           requestBody = bumpRequestBody(payload);
           log("limite de output de reasoning atingido; nova tentativa com max_tokens ampliado");
@@ -906,6 +915,319 @@ async function gatewayRetry(req, res, ring2) {
 }
 __name(gatewayRetry, "gatewayRetry");
 
+// src/public.mjs
+var PUBLIC_RPM = parseInt(process.env.PUBLIC_RPM || "20", 10);
+var PUBLIC_DAY_REQ = parseInt(process.env.PUBLIC_DAY_REQ || "400", 10);
+var PUBLIC_DAY_TOKENS = parseInt(process.env.PUBLIC_DAY_TOKENS || "4000000", 10);
+var PUBLIC_MAX_USERS = parseInt(process.env.PUBLIC_MAX_USERS || "500", 10);
+var PUBLIC_KEYS_PER_USER = parseInt(process.env.PUBLIC_KEYS_PER_USER || "5", 10);
+function ensureSessionSecret() {
+  const f = import_node_path.default.join(DATA_DIR, "session_secret.txt");
+  try {
+    const v = import_node_fs.default.readFileSync(f, "utf8").trim();
+    if (v) return v;
+  } catch {
+  }
+  const s = import_node_crypto.default.randomBytes(32).toString("hex");
+  import_node_fs.default.mkdirSync(DATA_DIR, { recursive: true });
+  import_node_fs.default.writeFileSync(f, s);
+  return s;
+}
+__name(ensureSessionSecret, "ensureSessionSecret");
+function loadUsersFile() {
+  try {
+    const v = JSON.parse(import_node_fs.default.readFileSync(import_node_path.default.join(DATA_DIR, "users.json"), "utf8"));
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+}
+__name(loadUsersFile, "loadUsersFile");
+function saveUsersFile(list) {
+  import_node_fs.default.mkdirSync(DATA_DIR, { recursive: true });
+  import_node_fs.default.writeFileSync(import_node_path.default.join(DATA_DIR, "users.json"), JSON.stringify(list, null, 2));
+}
+__name(saveUsersFile, "saveUsersFile");
+function todayUTC() {
+  return new Date().toISOString().slice(0, 10);
+}
+__name(todayUTC, "todayUTC");
+function secondsToUtcMidnight() {
+  const now = new Date();
+  const ms = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) + 864e5 - Date.now();
+  return Math.max(1, Math.ceil(ms / 1e3));
+}
+__name(secondsToUtcMidnight, "secondsToUtcMidnight");
+function hashPassword(pw, salt) {
+  return import_node_crypto.default.scryptSync(pw, salt, 32).toString("hex");
+}
+__name(hashPassword, "hashPassword");
+function verifyPassword(pw, salt, hash) {
+  const a = import_node_crypto.default.scryptSync(pw, salt, 32);
+  const b = Buffer.from(hash, "hex");
+  return a.length === b.length && import_node_crypto.default.timingSafeEqual(a, b);
+}
+__name(verifyPassword, "verifyPassword");
+function signToken(userId) {
+  const payload = Buffer.from(JSON.stringify({ uid: userId, exp: Date.now() + 30 * 864e5 })).toString("base64url");
+  const sig = import_node_crypto.default.createHmac("sha256", sessionSecret).update(payload).digest("base64url");
+  return `vk_t_${payload}.${sig}`;
+}
+__name(signToken, "signToken");
+function verifyToken(token) {
+  if (typeof token !== "string" || !token.startsWith("vk_t_")) return null;
+  const body = token.slice(5);
+  const i = body.lastIndexOf(".");
+  if (i < 8) return null;
+  const payload = body.slice(0, i);
+  const sig = body.slice(i + 1);
+  const expect = import_node_crypto.default.createHmac("sha256", sessionSecret).update(payload).digest("base64url");
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expect);
+  if (a.length !== b.length || !import_node_crypto.default.timingSafeEqual(a, b)) return null;
+  try {
+    const p = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+    if (!p.uid || p.exp < Date.now()) return null;
+    return p;
+  } catch {
+    return null;
+  }
+}
+__name(verifyToken, "verifyToken");
+function newApiKey() {
+  return { id: "k_" + import_node_crypto.default.randomBytes(6).toString("hex"), key: "vk_live_" + import_node_crypto.default.randomBytes(24).toString("hex"), created: Date.now() };
+}
+__name(newApiKey, "newApiKey");
+function publicUserView(u) {
+  return { id: u.id, email: u.email, created: u.created };
+}
+__name(publicUserView, "publicUserView");
+function usageView(u) {
+  const d = u.usage || {};
+  const live = d.day === todayUTC();
+  return {
+    today_req: live ? d.req || 0 : 0,
+    today_tokens: live ? d.tok || 0 : 0,
+    total_req: d.total_req || 0,
+    limits: { rpm: PUBLIC_RPM, day_req: PUBLIC_DAY_REQ, day_tokens: PUBLIC_DAY_TOKENS }
+  };
+}
+__name(usageView, "usageView");
+function publicAuthUser(req) {
+  const h = (req.headers.authorization || "").replace(/^Bearer\s+/i, "");
+  const p = verifyToken(h);
+  if (!p) return null;
+  return publicUsers.find((u) => u.id === p.uid) || null;
+}
+__name(publicAuthUser, "publicAuthUser");
+function clientIpOf(req) {
+  const fwd = req.headers["x-forwarded-for"];
+  if (fwd) return String(fwd).split(",")[0].trim();
+  return req.socket.remoteAddress || "local";
+}
+__name(clientIpOf, "clientIpOf");
+function bumpPublicUsage(user, status, usage) {
+  const today = todayUTC();
+  const d = user.usage || (user.usage = { day: today, req: 0, tok: 0, total_req: 0 });
+  if (d.day !== today) {
+    d.day = today;
+    d.req = 0;
+    d.tok = 0;
+  }
+  if (status < 500) {
+    d.req = (d.req || 0) + 1;
+    d.total_req = (d.total_req || 0) + 1;
+  }
+  if (usage) {
+    const t = (Number(usage.prompt_tokens) || 0) + (Number(usage.completion_tokens) || 0);
+    if (t > 0) d.tok = (d.tok || 0) + t;
+  }
+  publicDirty = true;
+}
+__name(bumpPublicUsage, "bumpPublicUsage");
+function flushPublicUsers() {
+  if (!publicDirty) return;
+  publicDirty = false;
+  saveUsersFile(publicUsers);
+}
+__name(flushPublicUsers, "flushPublicUsers");
+function pruneBuckets(map, ttlMs) {
+  const now = Date.now();
+  for (const [k, v] of map) {
+    if (Array.isArray(v)) {
+      while (v.length && now - v[v.length - 1] > ttlMs) v.pop();
+      if (!v.length) map.delete(k);
+    } else if (v.until && v.until < now) map.delete(k);
+  }
+}
+__name(pruneBuckets, "pruneBuckets");
+function registerHandler(req, res) {
+  return readBody2(req).then((raw) => {
+    const body = JSON.parse(raw || "{}");
+    const email = String(body.email || "").trim().toLowerCase();
+    const password = String(body.password || "");
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 254) return sendJson2(res, 400, { error: "informe um e-mail válido" });
+    if (password.length < 8 || password.length > 200) return sendJson2(res, 400, { error: "a senha precisa de 8 a 200 caracteres" });
+    if (publicUsers.length >= PUBLIC_MAX_USERS) return sendJson2(res, 503, { error: "servidor cheio no momento; tente mais tarde" });
+    if (publicUsers.some((u) => u.email === email)) return sendJson2(res, 409, { error: "e-mail já cadastrado" });
+    const ip = clientIpOf(req);
+    const rb = regBuckets.get(ip) || { count: 0, until: Date.now() + 36e5 };
+    pruneBuckets(regBuckets, 36e5);
+    if (rb.count >= 5) return sendJson2(res, 429, { error: "muitos cadastros deste IP; tente novamente em 1 hora" });
+    rb.count++;
+    regBuckets.set(ip, rb);
+    const salt = import_node_crypto.default.randomBytes(16).toString("hex");
+    const firstKey = newApiKey();
+    const user = {
+      id: "u_" + import_node_crypto.default.randomBytes(8).toString("hex"),
+      email,
+      salt,
+      hash: hashPassword(password, salt),
+      created: Date.now(),
+      keys: [firstKey],
+      usage: { day: todayUTC(), req: 0, tok: 0, total_req: 0 }
+    };
+    publicUsers.push(user);
+    rebuildPublicIndex();
+    saveUsersFile(publicUsers);
+    log(`cadastro público: ${email}`);
+    sendJson2(res, 201, { ok: true, user: publicUserView(user), token: signToken(user.id), key: firstKey.key, key_id: firstKey.id });
+  }).catch((e) => {
+    if (e instanceof SyntaxError) return sendJson2(res, 400, { error: "corpo inválido" });
+    sendJson2(res, 500, { error: String(e.message || e) });
+  });
+}
+__name(registerHandler, "registerHandler");
+function loginHandler(req, res) {
+  return readBody2(req).then((raw) => {
+    const body = JSON.parse(raw || "{}");
+    const email = String(body.email || "").trim().toLowerCase();
+    const password = String(body.password || "");
+    const ip = clientIpOf(req);
+    const lf = loginFails.get(ip) || { count: 0, until: Date.now() + 9e5 };
+    pruneBuckets(loginFails, 9e5);
+    if (lf.count >= 10 && lf.until > Date.now()) return sendJson2(res, 429, { error: "muitas tentativas; aguarde 15 minutos" });
+    const u = publicUsers.find((x) => x.email === email);
+    if (!u || !verifyPassword(password, u.salt, u.hash)) {
+      lf.count++;
+      loginFails.set(ip, lf);
+      return sendJson2(res, 401, { error: "e-mail ou senha incorretos" });
+    }
+    loginFails.delete(ip);
+    sendJson2(res, 200, { ok: true, user: publicUserView(u), token: signToken(u.id) });
+  }).catch((e) => {
+    if (e instanceof SyntaxError) return sendJson2(res, 400, { error: "corpo inválido" });
+    sendJson2(res, 500, { error: String(e.message || e) });
+  });
+}
+__name(loginHandler, "loginHandler");
+function meHandler(req, res) {
+  const u = publicAuthUser(req);
+  if (!u) return sendJson2(res, 401, { error: "sessão inválida" });
+  sendJson2(res, 200, {
+    user: publicUserView(u),
+    keys: u.keys.map((k) => ({ id: k.id, key: k.key, created: k.created })),
+    usage: usageView(u)
+  });
+}
+__name(meHandler, "meHandler");
+function newKeyHandler(req, res) {
+  const u = publicAuthUser(req);
+  if (!u) return sendJson2(res, 401, { error: "sessão inválida" });
+  if (u.keys.length >= PUBLIC_KEYS_PER_USER) return sendJson2(res, 409, { error: `limite de ${PUBLIC_KEYS_PER_USER} chaves por conta atingido` });
+  const k = newApiKey();
+  u.keys.push(k);
+  rebuildPublicIndex();
+  saveUsersFile(publicUsers);
+  sendJson2(res, 201, { ok: true, id: k.id, key: k.key });
+}
+__name(newKeyHandler, "newKeyHandler");
+function deleteKeyHandler(req, res) {
+  const u = publicAuthUser(req);
+  if (!u) return sendJson2(res, 401, { error: "sessão inválida" });
+  const idx = u.keys.findIndex((k) => k.id === req.params.id);
+  if (idx < 0) return sendJson2(res, 404, { error: "chave não encontrada" });
+  u.keys.splice(idx, 1);
+  rebuildPublicIndex();
+  saveUsersFile(publicUsers);
+  sendJson2(res, 200, { ok: true });
+}
+__name(deleteKeyHandler, "deleteKeyHandler");
+function usageHandler(req, res) {
+  const u = publicAuthUser(req);
+  if (!u) return sendJson2(res, 401, { error: "sessão inválida" });
+  sendJson2(res, 200, { usage: usageView(u) });
+}
+__name(usageHandler, "usageHandler");
+function healthHandler(req, res) {
+  const farm = loadStore();
+  const now = Date.now() / 1e3;
+  const alive = farm.filter((k) => {
+    if (k.dead) return false;
+    const e = parseExpiry(k.expires_at);
+    return !(e && e <= now);
+  }).length;
+  sendJson2(res, 200, {
+    ok: true,
+    keys_alive: alive,
+    keys_total: farm.length,
+    users: publicUsers.length,
+    uptime_s: Math.floor((Date.now() - bootAt) / 1e3),
+    farm_keeper: process.env.VOKE_FARM_KEEPER === "1"
+  });
+}
+__name(healthHandler, "healthHandler");
+function modelsPublicHandler(req, res) {
+  return getModels().then((d) => sendJson2(res, 200, d)).catch((e) => sendJson2(res, 502, { error: { message: e.message, type: "upstream_error" } }));
+}
+__name(modelsPublicHandler, "modelsPublicHandler");
+function publicRateCheck(user) {
+  const d = user.usage || {};
+  if (d.day === todayUTC()) {
+    if ((d.req || 0) >= PUBLIC_DAY_REQ) {
+      return { status: 429, error: { message: `Limite diário de ${PUBLIC_DAY_REQ} requisições atingido. Tente novamente à meia-noite (UTC).`, type: "rate_limit_error", code: "daily_request_limit", retry_after: secondsToUtcMidnight() } };
+    }
+    if ((d.tok || 0) >= PUBLIC_DAY_TOKENS) {
+      return { status: 429, error: { message: `Limite diário de ${PUBLIC_DAY_TOKENS} tokens atingido. Tente novamente à meia-noite (UTC).`, type: "rate_limit_error", code: "daily_token_limit", retry_after: secondsToUtcMidnight() } };
+    }
+  }
+  const now = Date.now();
+  const bucket = rpmBuckets.get(user.id) || [];
+  while (bucket.length && now - bucket[0] > 6e4) bucket.shift();
+  if (bucket.length >= PUBLIC_RPM) {
+    const waitS = Math.max(1, Math.ceil((bucket[0] + 6e4 - now) / 1e3));
+    rpmBuckets.set(user.id, bucket);
+    return { status: 429, error: { message: `Limite de ${PUBLIC_RPM} requisições por minuto atingido.`, type: "rate_limit_error", code: "rpm_limit", retry_after: waitS } };
+  }
+  bucket.push(now);
+  rpmBuckets.set(user.id, bucket);
+  return null;
+}
+__name(publicRateCheck, "publicRateCheck");
+function rebuildPublicIndex() {
+  publicByKey.clear();
+  for (const u of publicUsers) {
+    for (const k of u.keys) publicByKey.set(k.key, u);
+  }
+}
+__name(rebuildPublicIndex, "rebuildPublicIndex");
+var sessionSecret, publicUsers, publicByKey, rpmBuckets, loginFails, regBuckets, publicDirty;
+sessionSecret = ensureSessionSecret();
+publicUsers = loadUsersFile();
+publicByKey = new Map();
+rpmBuckets = new Map();
+loginFails = new Map();
+regBuckets = new Map();
+publicDirty = false;
+rebuildPublicIndex();
+setInterval(flushPublicUsers, 2e4).unref();
+setInterval(() => pruneBuckets(rpmBuckets, 6e4), 3e5).unref();
+setInterval(() => {
+  pruneBuckets(loginFails, 9e5);
+  pruneBuckets(regBuckets, 36e5);
+}, 5 * 6e4).unref();
+if (publicUsers.length) log(`público: ${publicUsers.length} contas, ${publicByKey.size} chaves`);
+
 // src/index.mjs
 init_voke_farm();
 init_voke_config();
@@ -924,6 +1246,14 @@ if (process.env.VOKE_PARENT_PID) {
 }
 process.on("uncaughtException", (e) => log(`uncaught: ${e.message}`));
 process.on("unhandledRejection", (e) => log(`unhandledRejection: ${e?.message || e}`));
+process.on("exit", () => {
+  if (publicDirty) {
+    try {
+      saveUsersFile(publicUsers);
+    } catch {
+    }
+  }
+});
 function pushEvent(ev) {
   ev.t = (/* @__PURE__ */ new Date()).toISOString();
   events.unshift(ev);
@@ -1129,7 +1459,15 @@ var server = import_node_http.default.createServer(async (req, res) => {
   const route = url.pathname;
   if (route.startsWith("/v1/") && route !== "/v1/models") {
     const started = Date.now();
-    res.once("finish", () => pushEvent({ type: "request", method: req.method, path: route, status: res.statusCode, duration_ms: Date.now() - started }));
+    res.once("finish", () => {
+      pushEvent({ type: "request", method: req.method, path: route, status: res.statusCode, duration_ms: Date.now() - started });
+      if (req.__publicUser) {
+        const usage = req.__publicUsage || (req.__publicStream && res.statusCode === 200
+          ? { prompt_tokens: 0, completion_tokens: Math.max(0, Math.floor((res.bytesSent || 0) / 4)) }
+          : null);
+        bumpPublicUsage(req.__publicUser, res.statusCode, usage);
+      }
+    });
   }
   try {
     res.setHeader("Access-Control-Allow-Origin", process.env.VOKE_CORS_ORIGIN || "http://127.0.0.1:" + PORT);
@@ -1140,15 +1478,23 @@ var server = import_node_http.default.createServer(async (req, res) => {
       return res.end();
     }
     if (route.startsWith("/v1/") || route.startsWith("/api/v1/chat") || route === "/models") {
-      if (process.env.VOKE_CLIENT_API_KEY) {
-        const supplied = (req.headers.authorization || "").replace(/^Bearer\s+/i, "");
+      const isCatalog = route === "/v1/models" || route === "/models";
+      const suppliedKey = (req.headers.authorization || "").replace(/^Bearer\s+/i, "");
+      const owner = suppliedKey ? publicByKey.get(suppliedKey) : null;
+      if (owner) {
+        const limited = publicRateCheck(owner);
+        if (limited) return sendJson2(res, limited.status, { error: limited.error });
+        req.__publicUser = owner;
+      } else if (process.env.VOKE_CLIENT_API_KEY) {
         const expected = process.env.VOKE_CLIENT_API_KEY;
-        const a = Buffer.from(supplied);
+        const a = Buffer.from(suppliedKey);
         const b = Buffer.from(expected);
         const isClientKey = a.length === b.length && import_node_crypto.default.timingSafeEqual(a, b);
         if (!isClientKey && !adminAuth(req)) {
           return sendJson2(res, 401, { error: { message: "Credencial local inválida", type: "authentication_error" } });
         }
+      } else if (process.env.VOKE_PUBLIC === "1" && !isCatalog && !adminAuth(req)) {
+        return sendJson2(res, 401, { error: { message: "Use sua API key pública (crie uma conta no site) ou configure VOKE_CLIENT_API_KEY", type: "authentication_error", code: "missing_public_key" } });
       }
     }
     if (route === "/v1/models" || route === "/models") {
@@ -1160,6 +1506,20 @@ var server = import_node_http.default.createServer(async (req, res) => {
         return await gatewayHandler(req, res);
       }
       return sendJson2(res, 404, { error: { message: `rota nao suportada: ${route}`, type: "not_found" } });
+    }
+    if (route.startsWith("/api/public/")) {
+      if (route === "/api/public/register" && req.method === "POST") return registerHandler(req, res);
+      if (route === "/api/public/login" && req.method === "POST") return loginHandler(req, res);
+      if (route === "/api/public/health" && req.method === "GET") return healthHandler(req, res);
+      if (route === "/api/public/models" && req.method === "GET") return modelsPublicHandler(req, res);
+      if (route === "/api/public/me" && req.method === "GET") return meHandler(req, res);
+      if (route === "/api/public/keys" && req.method === "POST") return newKeyHandler(req, res);
+      if (route === "/api/public/usage" && req.method === "GET") return usageHandler(req, res);
+      if (route.startsWith("/api/public/keys/") && req.method === "DELETE") {
+        req.params = { id: decodeURIComponent(route.slice("/api/public/keys/".length)) };
+        return deleteKeyHandler(req, res);
+      }
+      return sendJson2(res, 404, { error: "rota pública desconhecida" });
     }
     if (route === "/admin/api/auth" && req.method === "POST") {
       const body = JSON.parse(await readBody2(req) || "{}");
@@ -1192,7 +1552,16 @@ var server = import_node_http.default.createServer(async (req, res) => {
       res.writeHead(200, { "Content-Type": "image/png", "Cache-Control": "public, max-age=3600" });
       return res.end(import_node_fs3.default.readFileSync(logoPath));
     }
-    if (route === "/" || route === "/admin" || route === "/admin/") {
+    if (route === "/" || route === "/playground" || route === "/playground/") {
+      try {
+        const html = import_node_fs3.default.readFileSync(PUBLIC_HTML);
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" });
+        return res.end(html);
+      } catch {
+        return sendJson2(res, 404, { error: { message: "site público não encontrado", type: "not_found" } });
+      }
+    }
+    if (route === "/admin" || route === "/admin/") {
       let htmlPath = ADMIN_HTML;
       if (!import_node_fs3.default.existsSync(htmlPath)) htmlPath = ADMIN_HTML_FALLBACK;
       const html = import_node_fs3.default.readFileSync(htmlPath);
@@ -1200,7 +1569,7 @@ var server = import_node_http.default.createServer(async (req, res) => {
       return res.end(html);
     }
     if (route === "/health") {
-      return sendJson2(res, 200, { status: "ok", service: "VokeProxy", keys_alive: ring.alive().length });
+      return sendJson2(res, 200, { status: "ok", service: "VokeProxy", keys_alive: ring.alive().length, users: publicUsers.length, farm_keeper: process.env.VOKE_FARM_KEEPER === "1" });
     }
     if (route.startsWith("/assets/")) {
       const assetName = decodeURIComponent(route.slice("/assets/".length));
@@ -1247,4 +1616,5 @@ server.listen(PORT, process.env.VOKE_BIND || "127.0.0.1", async () => {
   if (!process.env.VOKE_CLIENT_API_KEY) {
     log("AVISO: VOKE_CLIENT_API_KEY não definida; o proxy /v1 está aberto a quem alcançar a porta");
   }
+  if (process.env.VOKE_PUBLIC === "1") log("modo público ativo: /v1 exige API key pública (site) ou VOKE_CLIENT_API_KEY");
 });
