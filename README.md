@@ -57,7 +57,27 @@ Os dados públicos ficam em `data/users.json` e o segredo de sessão em `data/se
 
 Para publicar, o servidor precisa de um host sempre ativo com `VOKE_FARM_KEEPER=1` (mantém a farm de contas de teste criando e renovando as chaves de 3h sozinha), `VOKE_BIND=0.0.0.0` (quando atrás de proxy TLS) e `VOKE_CORS_ORIGIN=*` para uso a partir de navegadores de outras origens. O Dockerfile da raiz compila a imagem; os arquivos `data/*` são efêmeros dentro do contêiner — em hosts sem disco persistente (por exemplo, camadas free que limpam o disco em cada deploy), as contas públicas e a farm precisam ser recriadas após cada deploy.
 
-### Publicar no Render (free tier)
+### Publicar no Oracle Cloud Always Free (recomendado)
+
+VM sempre ligada, com disco persistente: as contas públicas e a farm sobrevivem a reinicializações e a qualquer atualização de código, e o serviço renova sozinho se cair. Custo: zero.
+
+1. Crie uma conta [Always Free](https://www.oracle.com/cloud/free/) (cartão apenas para verificação; a instância precisa ser criada marcando "Always Free")
+2. Crie a instância: Ubuntu 22.04 ou 24.04, shape **A1** (ARM) com até 4 núcleos, IP público, e abra as portas 22, 80 e 443 na security list
+3. Na instância (usuário `ubuntu` no A1, `opc` no AMD), execute o instalador:
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/ViniACardozo/VokeProxy/main/deploy/oracle-setup.sh -o /tmp/voke-setup.sh
+   sudo bash /tmp/voke-setup.sh
+   ```
+   Com domínio próprio: `VOKE_DOMAIN=api.seudominio.com sudo bash /tmp/voke-setup.sh` (HTTPS automático via Let's Encrypt). Sem domínio: Cloudflare no plano grátis encaminha `api.seudominio` para o IP da VM e o HTTPS fica por conta do Cloudflare
+4. O instalador deixa Node 22, o serviço `vokeproxy` (systemd, reinicia sozinho), o Caddy e a farm de contas ligada. A senha do painel é impressa ao final e fica em `data/admin_secret.txt`
+
+Para atualizar o código depois, o disco de dados nunca é tocado:
+
+```bash
+cd /opt/vokeproxy && sudo git pull && sudo systemctl restart vokeproxy
+```
+
+### Publicar no Render (free tier, alternativa)
 
 O `render.yaml` na raiz configura o serviço completo. Passos:
 
