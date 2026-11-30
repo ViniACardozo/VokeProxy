@@ -54,6 +54,7 @@ Os dados públicos ficam em `data/users.json` e o segredo de sessão em `data/se
 | `PUBLIC_DAY_TOKENS` | `4000000` | limite de tokens por dia (input + output) por conta |
 | `PUBLIC_MAX_USERS` | `500` | máximo de contas cadastradas |
 | `PUBLIC_KEYS_PER_USER` | `5` | máximo de chaves por conta |
+| `VOKE_STATE_SECRET` | vazio | segredo que assina as chaves públicas. Definido, cada `vk_live_…` funciona mesmo se o disco (e `users.json`) for limpo — as chaves sobrevivem a deploys; sem ele, as chaves só existem no disco local |
 
 Para publicar, o servidor precisa de um host sempre ativo com `VOKE_FARM_KEEPER=1` (mantém a farm de contas de teste criando e renovando as chaves de 3h sozinha), `VOKE_BIND=0.0.0.0` (quando atrás de proxy TLS) e `VOKE_CORS_ORIGIN=*` para uso a partir de navegadores de outras origens. O Dockerfile da raiz compila a imagem; os arquivos `data/*` são efêmeros dentro do contêiner — em hosts sem disco persistente (por exemplo, camadas free que limpam o disco em cada deploy), as contas públicas e a farm precisam ser recriadas após cada deploy.
 
@@ -86,7 +87,7 @@ O `render.yaml` na raiz configura o serviço completo. Passos:
 3. Adicione um monitor no [UptimeRobot](https://uptime.com) (plano grátis) apontando para `https://SEU-SERVIÇO.onrender.com/health` com intervalo de 5 min — o ping mantém o free tier acordado e o keeper renovando a farm em tempo real
 4. Acompanhe a farm e as contas em `https://SEU-SERVIÇO.onrender.com/admin` (senha gerada em `data/admin_secret.txt` no primeiro boot, visível nos logs)
 
-Atenção: o disco do free tier é efêmero e é limpo a cada deploy. A farm se regenera sozinha (keeper ativo), mas as contas públicas precisam se logar novamente e as chaves `vk_live_…` antigas são invalidadas. Limites por conta: `PUBLIC_RPM` (20/min), `PUBLIC_DAY_REQ` (400/dia) e `PUBLIC_DAY_TOKENS` (4M/dia) — ajustáveis pelas variáveis do serviço no Render.
+Atenção: o disco do free tier é efêmero e é limpo a cada deploy. Como o blueprint define `VOKE_STATE_SECRET`, as chaves `vk_live_…` continuam válidas após a limpeza — o que some é só o cadastro (e-mail e senha; a pessoa se cadastra de novo, mas a chave antiga segue funcionando) e os contadores de uso. A farm se regenera sozinha em poucos minutos (keeper ativo). Limites por conta: `PUBLIC_RPM` (20/min), `PUBLIC_DAY_REQ` (400/dia) e `PUBLIC_DAY_TOKENS` (4M/dia) — ajustáveis pelas variáveis do serviço no Render.
 
 ## Testes
 

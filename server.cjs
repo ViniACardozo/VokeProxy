@@ -916,6 +916,7 @@ async function gatewayRetry(req, res, ring2) {
 __name(gatewayRetry, "gatewayRetry");
 
 // src/public.mjs
+var STATE_SECRET = process.env.VOKE_STATE_SECRET || "";
 var PUBLIC_RPM = parseInt(process.env.PUBLIC_RPM || "20", 10);
 var PUBLIC_DAY_REQ = parseInt(process.env.PUBLIC_DAY_REQ || "400", 10);
 var PUBLIC_DAY_TOKENS = parseInt(process.env.PUBLIC_DAY_TOKENS || "4000000", 10);
@@ -994,10 +995,36 @@ function verifyToken(token) {
   }
 }
 __name(verifyToken, "verifyToken");
-function newApiKey() {
-  return { id: "k_" + import_node_crypto.default.randomBytes(6).toString("hex"), key: "vk_live_" + import_node_crypto.default.randomBytes(24).toString("hex"), created: Date.now() };
+function newApiKey(user) {
+  const kid = "k_" + import_node_crypto.default.randomBytes(6).toString("hex");
+  let key;
+  if (STATE_SECRET) {
+    const payload = Buffer.from(JSON.stringify({ u: user.id, k: kid, i: Date.now() })).toString("base64url");
+    key = "vk_live_" + payload + "." + import_node_crypto.default.createHmac("sha256", STATE_SECRET).update(payload).digest("base64url");
+  } else {
+    key = "vk_live_" + import_node_crypto.default.randomBytes(24).toString("hex");
+  }
+  return { id: kid, key, created: Date.now() };
 }
 __name(newApiKey, "newApiKey");
+function verifyStateKey(key) {
+  const rest = key.slice("vk_live_".length);
+  const i = rest.lastIndexOf(".");
+  if (i < 8) return null;
+  const payload = rest.slice(0, i);
+  const sig = rest.slice(i + 1);
+  const expect = import_node_crypto.default.createHmac("sha256", STATE_SECRET).update(payload).digest("base64url");
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expect);
+  if (a.length !== b.length || !import_node_crypto.default.timingSafeEqual(a, b)) return null;
+  try {
+    const p = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+    return typeof p.u === "string" ? p.u : null;
+  } catch {
+    return null;
+  }
+}
+__name(verifyStateKey, "verifyStateKey");
 function publicUserView(u) {
   return { id: u.id, email: u.email, created: u.created };
 }
@@ -1077,16 +1104,17 @@ function registerHandler(req, res) {
     rb.count++;
     regBuckets.set(ip, rb);
     const salt = import_node_crypto.default.randomBytes(16).toString("hex");
-    const firstKey = newApiKey();
     const user = {
       id: "u_" + import_node_crypto.default.randomBytes(8).toString("hex"),
       email,
       salt,
       hash: hashPassword(password, salt),
       created: Date.now(),
-      keys: [firstKey],
+      keys: [],
       usage: { day: todayUTC(), req: 0, tok: 0, total_req: 0 }
     };
+    const firstKey = newApiKey(user);
+    user.keys.push(firstKey);
     publicUsers.push(user);
     rebuildPublicIndex();
     saveUsersFile(publicUsers);
@@ -1135,7 +1163,7 @@ function newKeyHandler(req, res) {
   const u = publicAuthUser(req);
   if (!u) return sendJson2(res, 401, { error: "sessão inválida" });
   if (u.keys.length >= PUBLIC_KEYS_PER_USER) return sendJson2(res, 409, { error: `limite de ${PUBLIC_KEYS_PER_USER} chaves por conta atingido` });
-  const k = newApiKey();
+  const k = newApiKey(u);
   u.keys.push(k);
   rebuildPublicIndex();
   saveUsersFile(publicUsers);
@@ -1480,7 +1508,13 @@ var server = import_node_http.default.createServer(async (req, res) => {
     if (route.startsWith("/v1/") || route.startsWith("/api/v1/chat") || route === "/models") {
       const isCatalog = route === "/v1/models" || route === "/models";
       const suppliedKey = (req.headers.authorization || "").replace(/^Bearer\s+/i, "");
-      const owner = suppliedKey ? publicByKey.get(suppliedKey) : null;
+      let owner = suppliedKey ? publicByKey.get(suppliedKey) : null;
+      if (!owner && STATE_SECRET && suppliedKey.startsWith("vk_live_")) {
+        const uid = verifyStateKey(suppliedKey);
+        if (uid) {
+          owner = publicUsers.find((u) => u.id === uid) || { id: uid, email: "(conta restabelecida)", keys: [], usage: { day: todayUTC(), req: 0, tok: 0, total_req: 0 } };
+        }
+      }
       if (owner) {
         const limited = publicRateCheck(owner);
         if (limited) return sendJson2(res, limited.status, { error: limited.error });

@@ -24,3 +24,5 @@ services:
         value: "*"
       - key: VOKE_MIN_ALIVE
         value: "5"
+      - key: VOKE_STATE_SECRET
+        generateValue: true
