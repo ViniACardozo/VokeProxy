@@ -59,7 +59,12 @@ var init_voke_config = __esm({
     import_node_path = __toESM(require("node:path"), 1);
     import_meta = {};
     HERE = typeof __bundle_dir !== "undefined" ? __bundle_dir : import_node_path.default.dirname(decodeURI(new URL(import_meta.url).pathname).replace(/^\/([A-Za-z]:)/, "$1"));
-    ROOT = import_node_path.default.basename(HERE) === "src" || import_node_path.default.basename(HERE) === "dist" ? import_node_path.default.dirname(HERE) : HERE;
+    ROOT = (() => {
+      for (const c of [HERE, import_node_path.default.dirname(HERE)]) {
+        if (import_node_fs.default.existsSync(import_node_path.default.join(c, "admin", "dashboard.html")) || import_node_fs.default.existsSync(import_node_path.default.join(c, "public", "index.html"))) return c;
+      }
+      return HERE;
+    })();
     UPSTREAM = (process.env.VOKE_UPSTREAM_URL || "https://www.vokeapi.com").replace(/\/$/, "");
     DATA_DIR = process.env.VOKE_DATA_DIR || import_node_path.default.join(ROOT, "data");
     ADMIN_HTML = process.env.VOKE_ADMIN_HTML || import_node_path.default.join(ROOT, "admin", "dashboard.html");
