@@ -38,6 +38,7 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
 
 // src/voke_config.mjs
 function ensureAdminPassword() {
+  if (process.env.VOKE_ADMIN_PASSWORD) return process.env.VOKE_ADMIN_PASSWORD;
   const f = import_node_path.default.join(DATA_DIR, "admin_secret.txt");
   try {
     return import_node_fs.default.readFileSync(f, "utf8").trim();
