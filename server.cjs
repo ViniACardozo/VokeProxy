@@ -144,7 +144,8 @@ async function cfClose() {
 }
 async function cfSolve() {
   const { chromium: pw } = require("playwright-core");
-  const sparticuz = require("@sparticuz/chromium");
+  const mod = require("@sparticuz/chromium");
+  const sparticuz = mod.default || mod;
   const executablePath = await sparticuz.executablePath();
   const browser = await pw.launch({
     executablePath,
