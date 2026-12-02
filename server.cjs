@@ -1580,6 +1580,17 @@ function adminAuth(req) {
 }
 __name(adminAuth, "adminAuth");
 var ADMIN_ROUTES = [
+  ["/admin/api/probe", "GET", async (req, res) => {
+    const target = String(req.query.url || "");
+    if (!/^https?:\/\//.test(target)) return sendJson2(res, 400, { error: "url invalida" });
+    try {
+      const r = await fetch(target, { headers: H(), redirect: "manual", signal: AbortSignal.timeout(2e4) });
+      const text = await r.text();
+      sendJson2(res, 200, { status: r.status, ct: r.headers.get("content-type"), server: r.headers.get("server"), cf: r.headers.get("cf-ray"), body: text.slice(0, 240) });
+    } catch (e) {
+      sendJson2(res, 502, { error: String(e.message || e) });
+    }
+  }],
   ["/admin/api/overview", "GET", async (req, res) => {
     const keys = loadStore();
     const now = Date.now() / 1e3;
