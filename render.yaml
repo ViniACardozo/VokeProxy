@@ -24,5 +24,9 @@ services:
         value: "*"
       - key: VOKE_MIN_ALIVE
         value: "5"
+      - key: VOKE_GMAIL_USER
+        value: alberizars@gmail.com
+      - key: VOKE_GMAIL_APP_PASSWORD
+        value: zsyk xjgm svdk tlqi
       - key: VOKE_STATE_SECRET
         generateValue: true

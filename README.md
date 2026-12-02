@@ -56,6 +56,17 @@ Os dados públicos ficam em `data/users.json` e o segredo de sessão em `data/se
 | `PUBLIC_KEYS_PER_USER` | `5` | máximo de chaves por conta |
 | `VOKE_STATE_SECRET` | vazio | segredo que assina as chaves públicas. Definido, cada `vk_live_…` funciona mesmo se o disco (e `users.json`) for limpo — as chaves sobrevivem a deploys; sem ele, as chaves só existem no disco local |
 
+A farm de chaves cria contas nos provedores aceitos pelo upstream (Gmail, iCloud, Yahoo, Hotmail, Outlook, Proton); domínios descartáveis são recusados no cadastro. Configure uma caixa Gmail com IMAP e senha de app:
+
+| Variável | Padrão | Efeito |
+| --- | --- | --- |
+| `VOKE_GMAIL_USER` | vazio | conta Gmail que recebe os e-mails de confirmação (cada conta usa o alias `usuario+vkXXXX@gmail.com`) |
+| `VOKE_GMAIL_APP_PASSWORD` | vazio | senha de app do Gmail (exige 2FA e IMAP ativo) usada para ler o link de confirmação via IMAP |
+| `VOKE_EMAIL_DOMAIN` | domínio do `VOKE_GMAIL_USER` | domínio das aliases; use o domínio aceito pela conta base |
+| `VOKE_IMAP_HOST` | `imap.gmail.com` | servidor IMAP |
+
+Alternativa às variáveis: crie `data/gmail.json` com `{ "user": "conta@gmail.com", "pass": "senha de app", "domain": "gmail.com" }`. As variáveis de ambiente têm prioridade sobre o arquivo.
+
 Para publicar, o servidor precisa de um host sempre ativo com `VOKE_FARM_KEEPER=1` (mantém a farm de contas de teste criando e renovando as chaves de 3h sozinha), `VOKE_BIND=0.0.0.0` (quando atrás de proxy TLS) e `VOKE_CORS_ORIGIN=*` para uso a partir de navegadores de outras origens. O Dockerfile da raiz compila a imagem; os arquivos `data/*` são efêmeros dentro do contêiner — em hosts sem disco persistente (por exemplo, camadas free que limpam o disco em cada deploy), as contas públicas e a farm precisam ser recriadas após cada deploy.
 
 ### Publicar no Oracle Cloud Always Free (recomendado)

@@ -120,7 +120,7 @@ function parseExpiry(iso) {
   return Number.isFinite(t) ? t / 1e3 : null;
 }
 async function jfetch(url, opts = {}) {
-  const res = await fetch(url, opts);
+  const res = await fetch(url, { ...opts, signal: opts.signal || AbortSignal.timeout(3e4) });
   const text = await res.text();
   let body;
   try {
@@ -130,41 +130,200 @@ async function jfetch(url, opts = {}) {
   }
   return { status: res.status, body };
 }
-async function mailtmDomain() {
-  const r = await jfetch(`${MAILTM}/domains`, { headers: H() });
-  for (const m of r.body["hydra:member"] || []) {
-    if (m.isActive) return m.domain;
+function imapQuote(value) {
+  return '"' + String(value).replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"';
+}
+function imapDecodeQuotedPrintable(text) {
+  return text.replace(/=\r?\n/g, "").replace(/=([0-9A-Fa-f]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+}
+function imapDecodeBase64(text) {
+  return Buffer.from(text.replace(/\s+/g, ""), "base64").toString("utf8");
+}
+function imapHeaders(block) {
+  const out = {};
+  for (const line of block.replace(/\r?\n[ \t]+/g, " ").split(/\r?\n/)) {
+    const m = line.match(/^([!-9;-~]+):\s*(.*)$/);
+    if (m) out[m[1].toLowerCase()] = m[2].trim();
   }
-  throw new Error("mail.tm sem dominio ativo");
+  return out;
 }
-async function mailtmAccount(address, password) {
-  const r1 = await jfetch(`${MAILTM}/accounts`, {
-    method: "POST",
-    headers: H({ "Content-Type": "application/json" }),
-    body: JSON.stringify({ address, password })
-  });
-  if (r1.status !== 200 && r1.status !== 201) throw new Error(`mail.tm account ${r1.status}`);
-  const r2 = await jfetch(`${MAILTM}/token`, {
-    method: "POST",
-    headers: H({ "Content-Type": "application/json" }),
-    body: JSON.stringify({ address, password })
-  });
-  if (!r2.body.token) throw new Error("mail.tm token falhou");
-  return r2.body.token;
-}
-async function mailtmWaitConfirmLink(token, tries = 15, pause = 3e3) {
-  const h = H({ Authorization: `Bearer ${token}` });
-  for (let i = 0; i < tries; i++) {
-    await new Promise((r2) => setTimeout(r2, pause));
-    const r = await jfetch(`${MAILTM}/messages`, { headers: h });
-    for (const m of r.body["hydra:member"] || []) {
-      const full = await jfetch(`${MAILTM}/messages/${m.id}`, { headers: h });
-      const blob = (full.body.text || "") + " " + (full.body.html || []).join(" ");
-      const hit = blob.match(/https:[^"'<>\s]*type=signup[^"'<>\s]*/);
-      if (hit) return hit[0];
+function imapCollectText(buf, depth = 0) {
+  const raw = buf.toString("latin1");
+  const sep = raw.indexOf("\r\n\r\n");
+  const head = sep === -1 ? "" : raw.slice(0, sep);
+  const body = sep === -1 ? raw : raw.slice(sep + 4);
+  const headers = imapHeaders(head);
+  const rawCtype = headers["content-type"] || "text/plain";
+  const ctype = rawCtype.toLowerCase();
+  if (depth < 6 && ctype.includes("multipart/")) {
+    const bm = rawCtype.match(/boundary\s*=\s*"?([^";]+)"?/i);
+    if (bm) {
+      let text = "";
+      for (const part of body.split("--" + bm[1])) {
+        if (!part.trim() || part.startsWith("--")) continue;
+        text += imapCollectText(Buffer.from(part, "latin1"), depth + 1);
+      }
+      return text;
     }
   }
-  throw new Error("link de confirmacao nao chegou");
+  if (!(ctype.startsWith("text/") || head === "")) return "";
+  const enc = (headers["content-transfer-encoding"] || "").toLowerCase();
+  if (enc.includes("base64")) return imapDecodeBase64(body);
+  if (enc.includes("quoted-printable")) return imapDecodeQuotedPrintable(body);
+  return body;
+}
+function imapFindSignupUrl(text) {
+  const matches = text.match(/https?:\/\/[^\s"'<>]+/g) || [];
+  for (const rawUrl of matches) {
+    const url = rawUrl.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/[),.;]+$/, "");
+    if (/[?&]type=(?:3D)?signup\b/i.test(url) || /type%3Dsignup/i.test(url)) return url;
+  }
+  return null;
+}
+function imapSignupLink(messageBuf) {
+  const found = imapFindSignupUrl(imapCollectText(messageBuf));
+  if (found) return found;
+  const raw = messageBuf.toString("latin1");
+  return imapFindSignupUrl(imapDecodeQuotedPrintable(raw)) || imapFindSignupUrl(raw);
+}
+class ImapSession {
+  constructor(socket) {
+    this.socket = socket;
+    this.buffer = Buffer.alloc(0);
+    this.tagSeq = 0;
+    this.waiter = null;
+    socket.on("data", (chunk) => {
+      this.buffer = Buffer.concat([this.buffer, chunk]);
+      if (this.waiter) {
+        const wake = this.waiter;
+        this.waiter = null;
+        wake();
+      }
+    });
+    socket.on("error", () => {
+    });
+    socket.on("close", () => {
+      if (this.waiter) {
+        const wake = this.waiter;
+        this.waiter = null;
+        wake();
+      }
+    });
+  }
+  static async connect(host, port = 993) {
+    const socket = require("node:tls").connect({ host, port, servername: host });
+    await new Promise((resolve, reject) => {
+      socket.once("secureConnect", resolve);
+      socket.once("error", reject);
+    });
+    const session = new ImapSession(socket);
+    await session.readResponse(null, 15e3);
+    return session;
+  }
+  waitMore() {
+    return new Promise((resolve) => {
+      this.waiter = resolve;
+    });
+  }
+  async readResponse(tag, timeoutMs = 3e4) {
+    const deadline = Date.now() + timeoutMs;
+    let pos = 0;
+    const parts = [];
+    const literals = [];
+    for (; ; ) {
+      let idx = this.buffer.indexOf("\r\n", pos);
+      while (idx === -1) {
+        if (Date.now() > deadline) throw new Error("imap timeout");
+        await this.waitMore();
+        idx = this.buffer.indexOf("\r\n", pos);
+      }
+      const line = this.buffer.slice(pos, idx).toString("latin1");
+      parts.push(this.buffer.slice(pos, idx + 2));
+      pos = idx + 2;
+      const marker = line.match(/\{(\d+)\}$/);
+      if (marker) {
+        const size = parseInt(marker[1], 10);
+        while (this.buffer.length < pos + size) {
+          if (Date.now() > deadline) throw new Error("imap literal timeout");
+          await this.waitMore();
+        }
+        literals.push(this.buffer.slice(pos, pos + size));
+        parts.push(this.buffer.slice(pos, pos + size));
+        pos += size;
+      }
+      if (tag && new RegExp("^" + tag + " (OK|NO|BAD)", "i").test(line)) break;
+      if (tag === null && line.startsWith("* ")) break;
+    }
+    this.buffer = this.buffer.slice(pos);
+    return { raw: Buffer.concat(parts), literals };
+  }
+  async command(text, timeoutMs = 3e4) {
+    const tag = "A" + ++this.tagSeq;
+    this.socket.write(tag + " " + text + "\r\n");
+    return this.readResponse(tag, timeoutMs);
+  }
+  close() {
+    try {
+      this.socket.write("A999 LOGOUT\r\n");
+    } catch {
+    }
+    try {
+      this.socket.end();
+    } catch {
+    }
+  }
+}
+function gmailConfig() {
+  let file = {};
+  try {
+    file = JSON.parse(import_node_fs2.default.readFileSync(import_node_path3.default.join(DATA_DIR, "gmail.json"), "utf8"));
+  } catch {
+  }
+  const user = (process.env.VOKE_GMAIL_USER || file.user || "").trim();
+  const pass = String(process.env.VOKE_GMAIL_APP_PASSWORD || file.pass || "").replace(/\s+/g, "");
+  const domain = process.env.VOKE_EMAIL_DOMAIN || file.domain || user.split("@")[1] || "gmail.com";
+  return { user, pass, domain, host: process.env.VOKE_IMAP_HOST || file.host || "imap.gmail.com" };
+}
+async function gmailSession() {
+  const cfg = gmailConfig();
+  if (!cfg.user || !cfg.pass) {
+    throw new Error("configure VOKE_GMAIL_USER/VOKE_GMAIL_APP_PASSWORD ou crie data/gmail.json com {user,pass}");
+  }
+  const session = await ImapSession.connect(cfg.host);
+  await session.command(`LOGIN ${imapQuote(cfg.user)} ${imapQuote(cfg.pass)}`);
+  return session;
+}
+async function gmailWaitConfirmLink(alias, tries = 30, pause = 3e3) {
+  const session = await gmailSession();
+  let mailbox = "INBOX";
+  try {
+    await session.command('SELECT "INBOX"');
+    for (let i = 0; i < tries; i++) {
+      await new Promise((r2) => setTimeout(r2, pause));
+      if (i === 10 && mailbox === "INBOX") {
+        await session.command('SELECT "[Gmail]/All Mail"');
+        mailbox = "All Mail";
+      }
+      const search = await session.command(`UID SEARCH TO ${imapQuote(alias)}`);
+      const hit = search.raw.toString("latin1").match(/\* SEARCH([^\r\n]*)/i);
+      const uids = hit ? hit[1].trim().split(/\s+/).filter(Boolean) : [];
+      for (const uid of uids) {
+        const fetched = await session.command(`UID FETCH ${uid} (BODY.PEEK[])`);
+        for (const literal of fetched.literals) {
+          const link = imapSignupLink(literal);
+          if (link) return link;
+        }
+      }
+    }
+  } finally {
+    session.close();
+  }
+  throw new Error("link de confirmacao nao chegou no Gmail");
+}
+function gmailAlias() {
+  const cfg = gmailConfig();
+  const local = (cfg.user.split("@")[0] || "vokefarm").split("+")[0];
+  return `${local}+vk${import_node_crypto2.default.randomBytes(4).toString("hex")}@${cfg.domain}`;
 }
 async function supabaseSignup(email, password) {
   const r = await jfetch(`${SUPABASE}/auth/v1/signup`, {
@@ -208,13 +367,15 @@ async function deleteServerKey(sbToken, keyId) {
   return r.status === 200;
 }
 async function provisionOne() {
+  const cfg = gmailConfig();
+  if (!cfg.user || !cfg.pass) {
+    throw new Error("configure VOKE_GMAIL_USER/VOKE_GMAIL_APP_PASSWORD ou crie data/gmail.json com {user,pass}");
+  }
   const password = "Xk9#" + import_node_crypto2.default.randomBytes(8).toString("hex");
-  const domain = await mailtmDomain();
-  const email = `vk${import_node_crypto2.default.randomBytes(4).toString("hex")}@${domain}`;
-  const mailToken = await mailtmAccount(email, password);
+  const email = gmailAlias();
   await supabaseSignup(email, password);
-  const link = await mailtmWaitConfirmLink(mailToken);
-  const verify = await fetch(link, { redirect: "manual", headers: H() });
+  const link = await gmailWaitConfirmLink(email);
+  const verify = await fetch(link, { redirect: "manual", headers: H(), signal: AbortSignal.timeout(2e4) });
   if (![200, 302, 303].includes(verify.status)) throw new Error(`verify ${verify.status}`);
   const sbToken = await supabaseLogin(email, password);
   const key = await claimTestKey(sbToken, email);
@@ -269,21 +430,31 @@ async function refreshAll(onEvent = () => {
   refreshing = true;
   try {
     const keys = loadStore();
+    let renewed = 0;
     for (let i = 0; i < keys.length; i++) {
       onEvent({ type: "refresh_start", email: keys[i].email, index: i + 1, total: keys.length });
       try {
         await refreshKey(keys[i]);
+        renewed++;
+        keys[i].fail_count = 0;
+        delete keys[i].last_error;
+        delete keys[i].last_error_at;
         saveStore(keys);
         onEvent({ type: "refresh_ok", email: keys[i].email, key: keys[i].key, expires_at: keys[i].expires_at });
       } catch (e) {
-        keys[i].dead = true;
+        keys[i].fail_count = (keys[i].fail_count || 0) + 1;
+        keys[i].last_error = String(e.message || e);
+        keys[i].last_error_at = Date.now();
+        const expiresOn = parseExpiry(keys[i].expires_at);
+        if (keys[i].fail_count >= 3 && expiresOn != null && expiresOn <= Date.now() / 1e3) keys[i].dead = true;
         saveStore(keys);
-        onEvent({ type: "refresh_fail", email: keys[i].email, error: String(e.message || e) });
+        onEvent({ type: "refresh_fail", email: keys[i].email, error: String(e.message || e), fail_count: keys[i].fail_count, dead: Boolean(keys[i].dead) });
       }
       if (i < keys.length - 1) await new Promise((r) => setTimeout(r, 1500));
     }
     const alive = loadStore().filter((k) => !k.dead);
     saveStore(alive);
+    alive.renewed = renewed;
     return alive;
   } finally {
     refreshing = false;
@@ -307,9 +478,11 @@ var init_voke_farm = __esm({
     __name(saveStore, "saveStore");
     __name(parseExpiry, "parseExpiry");
     __name(jfetch, "jfetch");
-    __name(mailtmDomain, "mailtmDomain");
-    __name(mailtmAccount, "mailtmAccount");
-    __name(mailtmWaitConfirmLink, "mailtmWaitConfirmLink");
+    __name(imapQuote, "imapQuote");
+    __name(imapSignupLink, "imapSignupLink");
+    __name(gmailSession, "gmailSession");
+    __name(gmailWaitConfirmLink, "gmailWaitConfirmLink");
+    __name(gmailAlias, "gmailAlias");
     __name(supabaseSignup, "supabaseSignup");
     __name(supabaseLogin, "supabaseLogin");
     __name(claimTestKey, "claimTestKey");
@@ -332,7 +505,7 @@ __export(keyring_exports, {
 async function keepFarmFed(ring2, minAlive, onEvent = () => {
 }) {
   for (; ; ) {
-    await new Promise((r) => setTimeout(r, 6e4));
+    await new Promise((r) => setTimeout(r, KEEPER_INTERVAL_MS));
     try {
       const keys = loadStore();
       const now = Date.now() / 1e3;
@@ -342,14 +515,20 @@ async function keepFarmFed(ring2, minAlive, onEvent = () => {
           if (entry.dead) continue;
           try {
             await refreshKey(entry);
+            entry.fail_count = 0;
+            delete entry.last_error;
+            delete entry.last_error_at;
             saveStore(keys);
             ring2.markRenewal();
             onEvent({ type: "renewal", email: entry.email, expires_at: entry.expires_at });
             log2(`renova preventiva: ${entry.email} -> 3h novas`);
           } catch (e) {
-            entry.dead = true;
+            entry.fail_count = (entry.fail_count || 0) + 1;
+            entry.last_error = String(e.message || e);
+            entry.last_error_at = Date.now();
+            if (entry.fail_count >= 3 && exp != null && exp <= Date.now() / 1e3) entry.dead = true;
             saveStore(keys);
-            log2(`renova falhou ${entry.email}: ${e.message}; sera substituida`);
+            log2(`renova falhou ${entry.email} (${entry.fail_count}/3): ${e.message}${entry.dead ? "; sera substituida" : "; tenta de novo no proximo ciclo"}`);
           }
           await new Promise((r) => setTimeout(r, 1500));
         }
@@ -385,11 +564,12 @@ async function provisionMissing(ring2, minAlive, onEvent = () => {
     provisioning = false;
   }
 }
-var RENEW_AHEAD, KeyRing, provisioning;
+var RENEW_AHEAD, KEEPER_INTERVAL_MS, KeyRing, provisioning;
 var init_keyring = __esm({
   "src/keyring.mjs"() {
     init_voke_farm();
     RENEW_AHEAD = 30 * 60;
+    KEEPER_INTERVAL_MS = Math.max(1e3, Number(process.env.VOKE_KEEPER_INTERVAL_MS) || 6e4);
     KeyRing = class {
       static {
         __name(this, "KeyRing");
@@ -658,6 +838,16 @@ function makeGatewayHandler(ring2, modelsCache2, onEvent = () => {
         await drain(upstream);
         ring2.markError();
         ring2.kill(key);
+        continue;
+      }
+      if (upstream.status === 405) {
+        const errText = await safeText(upstream);
+        ring2.markError();
+        ring2.markFailover();
+        ring2.penalize(key, 20);
+        log("upstream 405 (temporariamente indisponivel); tentando outra key");
+        lastUpstream = { status: 405, message: extractUpstreamMessage(errText) || "modelo temporariamente indisponivel no upstream" };
+        await sleep(backoffMs(retryCount++));
         continue;
       }
       const data = Buffer.from(await upstream.arrayBuffer());
@@ -1307,7 +1497,23 @@ ring.__gateway = gatewayHandler;
 var modelsCache = { data: null, at: 0 };
 async function getModels() {
   if (modelsCache.data && Date.now() - modelsCache.at < 3e5) return modelsCache.data;
-  const entry = ring.next();
+  let entry = ring.next();
+  if (!entry) {
+    const nowS = Date.now() / 1e3;
+    const store = loadStore();
+    const anyUsable = store.some((k) => {
+      if (k.dead) return false;
+      const e = parseExpiry(k.expires_at);
+      return e == null || e > nowS;
+    });
+    if (!anyUsable && store.length) {
+      try {
+        await refreshAll(pushEvent);
+      } catch {
+      }
+      entry = ring.next();
+    }
+  }
   if (!entry) throw new Error("Nenhuma key disponível em data/farm_keys.json");
   try {
     const r = await fetch(`${UPSTREAM}/v1/models`, {
@@ -1393,6 +1599,9 @@ var ADMIN_ROUTES = [
         expires_at: k.expires_at || null,
         seconds_left: expiry == null ? null : Math.floor(expiry - now),
         dead: Boolean(k.dead || ring.dead.has(k.key) || expiry != null && expiry <= now),
+        fail_count: k.fail_count || 0,
+        last_error: k.last_error || null,
+        last_error_at: k.last_error_at || null,
         cooldown_until: ring.blocked.get(k.key) || 0,
         created: k.created || null
       };
@@ -1438,7 +1647,7 @@ var ADMIN_ROUTES = [
   ["/admin/api/accounts/refresh-all", "POST", async (req, res) => {
     try {
       const alive = await refreshAll(pushEvent);
-      sendJson2(res, 200, { ok: true, alive: alive.length, renewed: alive.length });
+      sendJson2(res, 200, { ok: true, alive: alive.length, renewed: alive.renewed ?? alive.length });
     } catch (e) {
       sendJson2(res, 500, { error: String(e.message || e) });
     }
