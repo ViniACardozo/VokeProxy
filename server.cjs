@@ -418,7 +418,9 @@ async function provision(n, onEvent = () => {
       saveStore(keys);
       onEvent({ type: "provision_ok", email: entry.email, key: entry.key, expires_at: entry.expires_at });
     } catch (e) {
-      onEvent({ type: "provision_fail", error: String(e.message || e) });
+      const msg = String(e.message || e);
+      onEvent({ type: "provision_fail", error: msg });
+      log(`provision falhou: ${msg}`);
     }
     if (i < n - 1) await new Promise((r) => setTimeout(r, 2e3));
   }
