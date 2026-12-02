@@ -131,7 +131,7 @@ async function jfetch(url, opts = {}) {
   return { status: res.status, body };
 }
 var CF_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36";
-var cfState = { browser: null, context: null, cookies: "", at: 0, busy: null };
+var cfState = { browser: null, context: null, page: null, cookies: "", at: 0, busy: null, queue: Promise.resolve() };
 async function cfClose() {
   try {
     if (cfState.browser) await cfState.browser.close();
@@ -139,6 +139,7 @@ async function cfClose() {
   }
   cfState.browser = null;
   cfState.context = null;
+  cfState.page = null;
   cfState.cookies = "";
   cfState.at = 0;
 }
@@ -158,26 +159,22 @@ async function cfSolve() {
   const page = await context.newPage();
   let cookies = [];
   let title = "";
-  try {
-    await page.goto(`${VOKE}/`, { waitUntil: "domcontentloaded", timeout: 45e3 });
-    for (let i = 0; i < 30; i++) {
-      cookies = await context.cookies(VOKE).catch(() => []);
-      if (cookies.some((c) => c.name === "cf_clearance")) break;
-      if (i === 10) await page.reload({ waitUntil: "domcontentloaded" }).catch(() => {
-      });
-      await page.waitForTimeout(1500);
-    }
-    title = await page.title().catch(() => "");
-  } finally {
-    await page.close().catch(() => {
+  await page.goto(`${VOKE}/`, { waitUntil: "domcontentloaded", timeout: 45e3 });
+  for (let i = 0; i < 30; i++) {
+    cookies = await context.cookies(VOKE).catch(() => []);
+    if (cookies.some((c) => c.name === "cf_clearance")) break;
+    if (i === 10) await page.reload({ waitUntil: "domcontentloaded" }).catch(() => {
     });
+    await page.waitForTimeout(1500);
   }
+  title = await page.title().catch(() => "");
+  cfState.page = page;
   cfState.cookies = cookies.map((c) => `${c.name}=${c.value}`).join("; ");
   cfState.at = Date.now();
   log2(`cloudflare: title="${title}" cookies=${cookies.length} clearance=${cookies.some((c) => c.name === "cf_clearance")}`);
 }
 async function cfEnsure() {
-  if (cfState.context && cfState.cookies && Date.now() - cfState.at < 12 * 60 * 1e3) return;
+  if (cfState.page && !cfState.page.isClosed() && cfState.cookies && Date.now() - cfState.at < 12 * 60 * 1e3) return;
   if (cfState.busy) return cfState.busy;
   cfState.busy = (async () => {
     try {
@@ -191,15 +188,40 @@ async function cfEnsure() {
 }
 async function cfFetch(url, opts = {}, retried = false) {
   await cfEnsure();
-  const headers = {
-    ...(opts.headers || {}),
-    "User-Agent": CF_UA,
-    Cookie: cfState.cookies,
-    "Accept-Language": "pt-BR,pt;q=0.9,en;q=0.8",
-    Origin: VOKE,
-    Referer: `${VOKE}/`
+  const run = async () => {
+    const headers = { ...(opts.headers || {}) };
+    delete headers["User-Agent"];
+    delete headers.Cookie;
+    const method = opts.method || "GET";
+    const body = opts.body == null ? void 0 : String(opts.body);
+    const res = await cfState.page.evaluate(async ({ url: u, method: m, headers: h, body: b }) => {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 24e4);
+      try {
+        const r = await fetch(u, { method: m, headers: h, body: b, credentials: "include", signal: ctrl.signal });
+        const ct = r.headers.get("content-type") || "";
+        const text = await r.text();
+        return { status: r.status, ct, text };
+      } finally {
+        clearTimeout(timer);
+      }
+    }, { url, method, headers, body });
+    return new Response(res.text, { status: res.status, headers: { "content-type": res.ct || "application/json" } });
   };
-  const r = await fetch(url, { ...opts, headers, signal: opts.signal ?? AbortSignal.timeout(60e3) });
+  const p = cfState.queue.then(run, run);
+  cfState.queue = p.catch(() => {
+  });
+  let r;
+  try {
+    r = await p;
+  } catch (e) {
+    if (retried) throw e;
+    cfState.at = 0;
+    await cfClose().catch(() => {
+    });
+    await cfEnsure();
+    return cfFetch(url, opts, true);
+  }
   if (!retried && r.status === 403 && (r.headers.get("content-type") || "").includes("text/html")) {
     await r.text().catch(() => {
     });
