@@ -149,28 +149,32 @@ async function cfSolve() {
   const executablePath = await sparticuz.executablePath();
   const browser = await pw.launch({
     executablePath,
-    headless: true,
+    headless: sparticuz.headless ?? true,
     args: [...(sparticuz.args || []), "--no-sandbox", "--disable-dev-shm-usage", "--single-process"]
   });
   const context = await browser.newContext({ userAgent: CF_UA, viewport: { width: 1280, height: 800 }, locale: "pt-BR" });
   cfState.browser = browser;
   cfState.context = context;
   const page = await context.newPage();
+  let cookies = [];
+  let title = "";
   try {
     await page.goto(`${VOKE}/`, { waitUntil: "domcontentloaded", timeout: 45e3 });
-    for (let i = 0; i < 20; i++) {
-      const title = await page.title().catch(() => "");
-      if (title && !/just a moment|um momento/i.test(title)) break;
+    for (let i = 0; i < 30; i++) {
+      cookies = await context.cookies(VOKE).catch(() => []);
+      if (cookies.some((c) => c.name === "cf_clearance")) break;
+      if (i === 10) await page.reload({ waitUntil: "domcontentloaded" }).catch(() => {
+      });
       await page.waitForTimeout(1500);
     }
+    title = await page.title().catch(() => "");
   } finally {
     await page.close().catch(() => {
     });
   }
-  const cookies = await context.cookies(VOKE);
   cfState.cookies = cookies.map((c) => `${c.name}=${c.value}`).join("; ");
   cfState.at = Date.now();
-  log2(`cloudflare resolvido (${cookies.length} cookies)`);
+  log2(`cloudflare: title="${title}" cookies=${cookies.length} clearance=${cookies.some((c) => c.name === "cf_clearance")}`);
 }
 async function cfEnsure() {
   if (cfState.context && cfState.cookies && Date.now() - cfState.at < 12 * 60 * 1e3) return;
