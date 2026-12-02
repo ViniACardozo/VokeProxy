@@ -345,11 +345,18 @@ async function supabaseLogin(email, password) {
 async function claimTestKey(sbToken, email) {
   const r = await jfetch(`${VOKE}/api/v1/user/test-key`, {
     method: "POST",
-    headers: H({ Authorization: `Bearer ${sbToken}`, "Content-Type": "application/json" }),
+    headers: H({
+      Authorization: `Bearer ${sbToken}`,
+      "Content-Type": "application/json",
+      Accept: "application/json",
+      Origin: "https://www.vokeapi.com",
+      Referer: "https://www.vokeapi.com/"
+    }),
     body: JSON.stringify({ name: "Free Test API Key (3h Expiry)", email })
   });
   if (r.status !== 200 && r.status !== 201 || !r.body.key) {
-    throw new Error(`test-key ${r.status}`);
+    const detail = typeof r.body === "string" ? r.body.slice(0, 180) : JSON.stringify(r.body).slice(0, 180);
+    throw new Error(`test-key ${r.status}: ${detail}`);
   }
   return r.body;
 }
@@ -473,7 +480,7 @@ var init_voke_farm = __esm({
     SUPABASE = "https://sicjcaxnmswazlejwzds.supabase.co";
     SUPA_KEY = "sb_publishable_PGo2g_-Hc_9pkWZYz0ImRw_afVaz8YF";
     VOKE = "https://www.vokeapi.com";
-    UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) VokeProxy/1.0";
+    UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36";
     H = /* @__PURE__ */ __name((extra = {}) => ({ "User-Agent": UA, ...extra }), "H");
     __name(log2, "log");
     __name(loadStore, "loadStore");
