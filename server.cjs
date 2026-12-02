@@ -130,6 +130,91 @@ async function jfetch(url, opts = {}) {
   }
   return { status: res.status, body };
 }
+var CF_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36";
+var cfState = { browser: null, context: null, cookies: "", at: 0, busy: null };
+async function cfClose() {
+  try {
+    if (cfState.browser) await cfState.browser.close();
+  } catch {
+  }
+  cfState.browser = null;
+  cfState.context = null;
+  cfState.cookies = "";
+  cfState.at = 0;
+}
+async function cfSolve() {
+  const { chromium: pw } = require("playwright-core");
+  const sparticuz = require("@sparticuz/chromium");
+  const executablePath = await sparticuz.executablePath();
+  const browser = await pw.launch({
+    executablePath,
+    headless: true,
+    args: [...(sparticuz.args || []), "--no-sandbox", "--disable-dev-shm-usage", "--single-process"]
+  });
+  const context = await browser.newContext({ userAgent: CF_UA, viewport: { width: 1280, height: 800 }, locale: "pt-BR" });
+  cfState.browser = browser;
+  cfState.context = context;
+  const page = await context.newPage();
+  try {
+    await page.goto(`${VOKE}/`, { waitUntil: "domcontentloaded", timeout: 45e3 });
+    for (let i = 0; i < 20; i++) {
+      const title = await page.title().catch(() => "");
+      if (title && !/just a moment|um momento/i.test(title)) break;
+      await page.waitForTimeout(1500);
+    }
+  } finally {
+    await page.close().catch(() => {
+    });
+  }
+  const cookies = await context.cookies(VOKE);
+  cfState.cookies = cookies.map((c) => `${c.name}=${c.value}`).join("; ");
+  cfState.at = Date.now();
+  log2(`cloudflare resolvido (${cookies.length} cookies)`);
+}
+async function cfEnsure() {
+  if (cfState.context && cfState.cookies && Date.now() - cfState.at < 12 * 60 * 1e3) return;
+  if (cfState.busy) return cfState.busy;
+  cfState.busy = (async () => {
+    try {
+      await cfClose();
+      await cfSolve();
+    } finally {
+      cfState.busy = null;
+    }
+  })();
+  return cfState.busy;
+}
+async function cfFetch(url, opts = {}, retried = false) {
+  await cfEnsure();
+  const headers = {
+    ...(opts.headers || {}),
+    "User-Agent": CF_UA,
+    Cookie: cfState.cookies,
+    "Accept-Language": "pt-BR,pt;q=0.9,en;q=0.8",
+    Origin: VOKE,
+    Referer: `${VOKE}/`
+  };
+  const r = await fetch(url, { ...opts, headers, signal: opts.signal ?? AbortSignal.timeout(60e3) });
+  if (!retried && r.status === 403 && (r.headers.get("content-type") || "").includes("text/html")) {
+    await r.text().catch(() => {
+    });
+    cfState.at = 0;
+    await cfEnsure();
+    return cfFetch(url, opts, true);
+  }
+  return r;
+}
+async function cfjfetch(url, opts = {}) {
+  const r = await cfFetch(url, opts);
+  const text = await r.text();
+  let body;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    body = text;
+  }
+  return { status: r.status, body };
+}
 function imapQuote(value) {
   return '"' + String(value).replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"';
 }
@@ -343,7 +428,7 @@ async function supabaseLogin(email, password) {
   return r.body.access_token;
 }
 async function claimTestKey(sbToken, email) {
-  const r = await jfetch(`${VOKE}/api/v1/user/test-key`, {
+  const r = await cfjfetch(`${VOKE}/api/v1/user/test-key`, {
     method: "POST",
     headers: H({
       Authorization: `Bearer ${sbToken}`,
@@ -361,13 +446,13 @@ async function claimTestKey(sbToken, email) {
   return r.body;
 }
 async function listServerKeys(sbToken) {
-  const r = await jfetch(`${VOKE}/api/v1/user/keys`, {
+  const r = await cfjfetch(`${VOKE}/api/v1/user/keys`, {
     headers: H({ Authorization: `Bearer ${sbToken}` })
   });
   return Array.isArray(r.body) ? r.body : [];
 }
 async function deleteServerKey(sbToken, keyId) {
-  const r = await jfetch(`${VOKE}/api/v1/user/keys/${keyId}`, {
+  const r = await cfjfetch(`${VOKE}/api/v1/user/keys/${keyId}`, {
     method: "DELETE",
     headers: H({ Authorization: `Bearer ${sbToken}` })
   });
@@ -695,7 +780,7 @@ function makeGatewayHandler(ring2, modelsCache2, onEvent = () => {
       if (!entry) {
         if (!loadStore().length) {
           return sendJson(res, 503, {
-            error: { message: "Nenhuma key disponível em data/farm_keys.json; gere keys no painel (aba Contas)", type: "proxy_farm_exhausted", code: "no_keys" }
+            error: { message: "Nenhuma key disponÃƒÂ­vel em data/farm_keys.json; gere keys no painel (aba Contas)", type: "proxy_farm_exhausted", code: "no_keys" }
           });
         }
         if (ring2.__renewExhausted) ring2.__renewExhausted().catch(() => {});
@@ -717,7 +802,7 @@ function makeGatewayHandler(ring2, modelsCache2, onEvent = () => {
       const upstreamBody = requestBody === body && enhanced ? JSON.stringify(payload) : requestBody;
       let upstream;
       try {
-        upstream = await fetch(UPSTREAM + url.pathname + url.search, {
+        upstream = await cfFetch(UPSTREAM + url.pathname + url.search, {
           method: req.method,
           headers: {
             Authorization: `Bearer ${key}`,
@@ -727,7 +812,7 @@ function makeGatewayHandler(ring2, modelsCache2, onEvent = () => {
             ...(req.headers["http-referer"] ? { "HTTP-Referer": req.headers["http-referer"] } : {})
           },
           body: ["GET", "HEAD"].includes(req.method) ? void 0 : upstreamBody,
-          signal: streaming ? void 0 : AbortSignal.timeout(Math.min(UPSTREAM_TIMEOUT_MS, RETRY_WINDOW_MS))
+          signal: streaming ? null : AbortSignal.timeout(Math.min(UPSTREAM_TIMEOUT_MS, RETRY_WINDOW_MS))
         });
       } catch (e) {
         ring2.markError();
@@ -780,7 +865,7 @@ function makeGatewayHandler(ring2, modelsCache2, onEvent = () => {
             ring2.markError();
             ring2.markFailover();
             ring2.penalize(key, 15);
-            log("upstream temporariamente indisponível no stream; tentando outra key");
+            log("upstream temporariamente indisponÃƒÂ­vel no stream; tentando outra key");
             lastUpstream = { status: 502, message: "Service temporarily unavailable" };
             await sleep(backoffMs(retryCount++));
             continue;
@@ -817,7 +902,7 @@ function makeGatewayHandler(ring2, modelsCache2, onEvent = () => {
           ring2.markError();
           ring2.markFailover();
           ring2.penalize(key, 15);
-          log("upstream respondeu 200 com erro temporário; tentando outra key");
+          log("upstream respondeu 200 com erro temporÃƒÂ¡rio; tentando outra key");
           lastUpstream = { status: 502, message: extractUpstreamMessage(data2Text) };
           await sleep(backoffMs(retryCount++));
           continue;
@@ -872,8 +957,8 @@ function makeGatewayHandler(ring2, modelsCache2, onEvent = () => {
     return sendJson(res, 502, {
       error: {
         message: lastUpstream?.message
-          ? `Serviço upstream indisponível após ${Math.round(retriedForMs / 1000)}s de tentativas: ${lastUpstream.message}`
-          : `Falha ao contatar o serviço upstream após ${Math.round(retriedForMs / 1000)}s de tentativas`,
+          ? `ServiÃƒÂ§o upstream indisponÃƒÂ­vel apÃƒÂ³s ${Math.round(retriedForMs / 1000)}s de tentativas: ${lastUpstream.message}`
+          : `Falha ao contatar o serviÃƒÂ§o upstream apÃƒÂ³s ${Math.round(retriedForMs / 1000)}s de tentativas`,
         type: "upstream_error",
         code: "retry_window_exhausted"
       }
@@ -895,7 +980,7 @@ function readBody(req) {
       }
     });
     req.on("end", () => tooLarge
-      ? reject(Object.assign(new Error("corpo da requisição excede 20 MB"), { statusCode: 413 }))
+      ? reject(Object.assign(new Error("corpo da requisiÃƒÂ§ÃƒÂ£o excede 20 MB"), { statusCode: 413 }))
       : resolve(Buffer.concat(chunks).toString("utf8")));
     req.on("error", reject);
   });
@@ -1066,7 +1151,7 @@ async function relayStream(req, res, upstream, key, ring2, prefetched = null, ex
       ring2.markError();
       log(`stream interrompido: ${e.message}`);
       if (isSse && !res.destroyed) {
-        await writeOut(Buffer.from(`event: error\ndata: ${JSON.stringify({ error: { message: "Conexão com o serviço upstream interrompida", type: "upstream_error", code: "stream_interrupted" } })}\n\n`));
+        await writeOut(Buffer.from(`event: error\ndata: ${JSON.stringify({ error: { message: "ConexÃƒÂ£o com o serviÃƒÂ§o upstream interrompida", type: "upstream_error", code: "stream_interrupted" } })}\n\n`));
       }
     }
   } finally {
@@ -1298,10 +1383,10 @@ function registerHandler(req, res) {
     const body = JSON.parse(raw || "{}");
     const email = String(body.email || "").trim().toLowerCase();
     const password = String(body.password || "");
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 254) return sendJson2(res, 400, { error: "informe um e-mail válido" });
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 254) return sendJson2(res, 400, { error: "informe um e-mail vÃƒÂ¡lido" });
     if (password.length < 8 || password.length > 200) return sendJson2(res, 400, { error: "a senha precisa de 8 a 200 caracteres" });
     if (publicUsers.length >= PUBLIC_MAX_USERS) return sendJson2(res, 503, { error: "servidor cheio no momento; tente mais tarde" });
-    if (publicUsers.some((u) => u.email === email)) return sendJson2(res, 409, { error: "e-mail já cadastrado" });
+    if (publicUsers.some((u) => u.email === email)) return sendJson2(res, 409, { error: "e-mail jÃƒÂ¡ cadastrado" });
     const ip = clientIpOf(req);
     const rb = regBuckets.get(ip) || { count: 0, until: Date.now() + 36e5 };
     pruneBuckets(regBuckets, 36e5);
@@ -1323,10 +1408,10 @@ function registerHandler(req, res) {
     publicUsers.push(user);
     rebuildPublicIndex();
     saveUsersFile(publicUsers);
-    log(`cadastro público: ${email}`);
+    log(`cadastro pÃƒÂºblico: ${email}`);
     sendJson2(res, 201, { ok: true, user: publicUserView(user), token: signToken(user.id), key: firstKey.key, key_id: firstKey.id });
   }).catch((e) => {
-    if (e instanceof SyntaxError) return sendJson2(res, 400, { error: "corpo inválido" });
+    if (e instanceof SyntaxError) return sendJson2(res, 400, { error: "corpo invÃƒÂ¡lido" });
     sendJson2(res, 500, { error: String(e.message || e) });
   });
 }
@@ -1349,14 +1434,14 @@ function loginHandler(req, res) {
     loginFails.delete(ip);
     sendJson2(res, 200, { ok: true, user: publicUserView(u), token: signToken(u.id) });
   }).catch((e) => {
-    if (e instanceof SyntaxError) return sendJson2(res, 400, { error: "corpo inválido" });
+    if (e instanceof SyntaxError) return sendJson2(res, 400, { error: "corpo invÃƒÂ¡lido" });
     sendJson2(res, 500, { error: String(e.message || e) });
   });
 }
 __name(loginHandler, "loginHandler");
 function meHandler(req, res) {
   const u = publicAuthUser(req);
-  if (!u) return sendJson2(res, 401, { error: "sessão inválida" });
+  if (!u) return sendJson2(res, 401, { error: "sessÃƒÂ£o invÃƒÂ¡lida" });
   sendJson2(res, 200, {
     user: publicUserView(u),
     keys: u.keys.map((k) => ({ id: k.id, key: k.key, created: k.created })),
@@ -1366,7 +1451,7 @@ function meHandler(req, res) {
 __name(meHandler, "meHandler");
 function newKeyHandler(req, res) {
   const u = publicAuthUser(req);
-  if (!u) return sendJson2(res, 401, { error: "sessão inválida" });
+  if (!u) return sendJson2(res, 401, { error: "sessÃƒÂ£o invÃƒÂ¡lida" });
   if (u.keys.length >= PUBLIC_KEYS_PER_USER) return sendJson2(res, 409, { error: `limite de ${PUBLIC_KEYS_PER_USER} chaves por conta atingido` });
   const k = newApiKey(u);
   u.keys.push(k);
@@ -1377,9 +1462,9 @@ function newKeyHandler(req, res) {
 __name(newKeyHandler, "newKeyHandler");
 function deleteKeyHandler(req, res) {
   const u = publicAuthUser(req);
-  if (!u) return sendJson2(res, 401, { error: "sessão inválida" });
+  if (!u) return sendJson2(res, 401, { error: "sessÃƒÂ£o invÃƒÂ¡lida" });
   const idx = u.keys.findIndex((k) => k.id === req.params.id);
-  if (idx < 0) return sendJson2(res, 404, { error: "chave não encontrada" });
+  if (idx < 0) return sendJson2(res, 404, { error: "chave nÃƒÂ£o encontrada" });
   u.keys.splice(idx, 1);
   rebuildPublicIndex();
   saveUsersFile(publicUsers);
@@ -1388,7 +1473,7 @@ function deleteKeyHandler(req, res) {
 __name(deleteKeyHandler, "deleteKeyHandler");
 function usageHandler(req, res) {
   const u = publicAuthUser(req);
-  if (!u) return sendJson2(res, 401, { error: "sessão inválida" });
+  if (!u) return sendJson2(res, 401, { error: "sessÃƒÂ£o invÃƒÂ¡lida" });
   sendJson2(res, 200, { usage: usageView(u) });
 }
 __name(usageHandler, "usageHandler");
@@ -1418,10 +1503,10 @@ function publicRateCheck(user) {
   const d = user.usage || {};
   if (d.day === todayUTC()) {
     if ((d.req || 0) >= PUBLIC_DAY_REQ) {
-      return { status: 429, error: { message: `Limite diário de ${PUBLIC_DAY_REQ} requisições atingido. Tente novamente à meia-noite (UTC).`, type: "rate_limit_error", code: "daily_request_limit", retry_after: secondsToUtcMidnight() } };
+      return { status: 429, error: { message: `Limite diÃƒÂ¡rio de ${PUBLIC_DAY_REQ} requisiÃƒÂ§ÃƒÂµes atingido. Tente novamente ÃƒÂ  meia-noite (UTC).`, type: "rate_limit_error", code: "daily_request_limit", retry_after: secondsToUtcMidnight() } };
     }
     if ((d.tok || 0) >= PUBLIC_DAY_TOKENS) {
-      return { status: 429, error: { message: `Limite diário de ${PUBLIC_DAY_TOKENS} tokens atingido. Tente novamente à meia-noite (UTC).`, type: "rate_limit_error", code: "daily_token_limit", retry_after: secondsToUtcMidnight() } };
+      return { status: 429, error: { message: `Limite diÃƒÂ¡rio de ${PUBLIC_DAY_TOKENS} tokens atingido. Tente novamente ÃƒÂ  meia-noite (UTC).`, type: "rate_limit_error", code: "daily_token_limit", retry_after: secondsToUtcMidnight() } };
     }
   }
   const now = Date.now();
@@ -1430,7 +1515,7 @@ function publicRateCheck(user) {
   if (bucket.length >= PUBLIC_RPM) {
     const waitS = Math.max(1, Math.ceil((bucket[0] + 6e4 - now) / 1e3));
     rpmBuckets.set(user.id, bucket);
-    return { status: 429, error: { message: `Limite de ${PUBLIC_RPM} requisições por minuto atingido.`, type: "rate_limit_error", code: "rpm_limit", retry_after: waitS } };
+    return { status: 429, error: { message: `Limite de ${PUBLIC_RPM} requisiÃƒÂ§ÃƒÂµes por minuto atingido.`, type: "rate_limit_error", code: "rpm_limit", retry_after: waitS } };
   }
   bucket.push(now);
   rpmBuckets.set(user.id, bucket);
@@ -1459,7 +1544,7 @@ setInterval(() => {
   pruneBuckets(loginFails, 9e5);
   pruneBuckets(regBuckets, 36e5);
 }, 5 * 6e4).unref();
-if (publicUsers.length) log(`público: ${publicUsers.length} contas, ${publicByKey.size} chaves`);
+if (publicUsers.length) log(`pÃƒÂºblico: ${publicUsers.length} contas, ${publicByKey.size} chaves`);
 
 // src/index.mjs
 init_voke_farm();
@@ -1523,9 +1608,9 @@ async function getModels() {
       entry = ring.next();
     }
   }
-  if (!entry) throw new Error("Nenhuma key disponível em data/farm_keys.json");
+  if (!entry) throw new Error("Nenhuma key disponÃƒÂ­vel em data/farm_keys.json");
   try {
-    const r = await fetch(`${UPSTREAM}/v1/models`, {
+    const r = await cfFetch(`${UPSTREAM}/v1/models`, {
       headers: { Authorization: `Bearer ${entry.key}` },
       signal: AbortSignal.timeout(30000)
     });
@@ -1537,7 +1622,7 @@ async function getModels() {
     }
     throw new Error(`upstream models ${r.status}`);
   } catch {
-    throw new Error("Falha ao carregar modelos do serviço upstream");
+    throw new Error("Falha ao carregar modelos do serviÃƒÂ§o upstream");
   }
 }
 __name(getModels, "getModels");
@@ -1584,7 +1669,7 @@ var ADMIN_ROUTES = [
     const target = String(req.query.url || "");
     if (!/^https?:\/\//.test(target)) return sendJson2(res, 400, { error: "url invalida" });
     try {
-      const r = await fetch(target, { headers: H(), redirect: "manual", signal: AbortSignal.timeout(2e4) });
+      const r = await cfFetch(target, { headers: H(), redirect: "manual", signal: AbortSignal.timeout(6e4) });
       const text = await r.text();
       sendJson2(res, 200, { status: r.status, ct: r.headers.get("content-type"), server: r.headers.get("server"), cf: r.headers.get("cf-ray"), body: text.slice(0, 240) });
     } catch (e) {
@@ -1632,10 +1717,10 @@ var ADMIN_ROUTES = [
     const key = typeof body.key === "string" ? body.key.trim() : "";
     const email = typeof body.email === "string" ? body.email.trim() : "Credencial importada";
     if (!key || key.length > 4096 || /\s/.test(key) || email.length > 200) {
-      return sendJson2(res, 400, { error: "Informe uma API key válida e um nome com até 200 caracteres" });
+      return sendJson2(res, 400, { error: "Informe uma API key vÃƒÂ¡lida e um nome com atÃƒÂ© 200 caracteres" });
     }
     const keys = loadStore();
-    if (keys.some((entry) => entry.key === key)) return sendJson2(res, 409, { error: "Esta credencial já está cadastrada" });
+    if (keys.some((entry) => entry.key === key)) return sendJson2(res, 409, { error: "Esta credencial jÃƒÂ¡ estÃƒÂ¡ cadastrada" });
     keys.push({ email: email || "Credencial importada", key, created: Date.now() });
     saveStore(keys);
     modelsCache = { data: null, at: 0 };
@@ -1645,7 +1730,7 @@ var ADMIN_ROUTES = [
   ["/admin/api/accounts/:id", "DELETE", async (req, res) => {
     const keys = loadStore();
     const remaining = keys.filter((entry) => import_node_crypto.default.createHash("sha256").update(entry.key).digest("hex").slice(0, 16) !== req.params.id);
-    if (remaining.length === keys.length) return sendJson2(res, 404, { error: "Credencial não encontrada" });
+    if (remaining.length === keys.length) return sendJson2(res, 404, { error: "Credencial nÃƒÂ£o encontrada" });
     saveStore(remaining);
     modelsCache = { data: null, at: 0 };
     pushEvent({ type: "account_removed" });
@@ -1654,7 +1739,7 @@ var ADMIN_ROUTES = [
   ["/admin/api/accounts/:email/refresh", "POST", async (req, res) => {
     const keys = loadStore();
     const entry = keys.find((k) => k.email === req.params.email);
-    if (!entry) return sendJson2(res, 404, { error: "Conta não encontrada" });
+    if (!entry) return sendJson2(res, 404, { error: "Conta nÃƒÂ£o encontrada" });
     try {
       await refreshKey(entry);
       saveStore(keys);
@@ -1678,7 +1763,7 @@ var ADMIN_ROUTES = [
     if (!Number.isFinite(count) || count < 1 || count > 50) {
       return sendJson2(res, 400, { error: "Informe uma quantidade entre 1 e 50 contas" });
     }
-    if (provisioning) return sendJson2(res, 409, { error: "Já existe uma geração de contas em andamento" });
+    if (provisioning) return sendJson2(res, 409, { error: "JÃƒÂ¡ existe uma geraÃƒÂ§ÃƒÂ£o de contas em andamento" });
     pushEvent({ type: "generate_start", total: count });
     const { provision: provision2 } = await Promise.resolve().then(() => (init_voke_farm(), voke_farm_exports));
     provision2(count, pushEvent).then((keys) => {
@@ -1694,7 +1779,7 @@ var ADMIN_ROUTES = [
     catch (e) { sendJson2(res, 502, { error: { message: e.message, type: "upstream_error" } }); }
   }],
   ["/admin/api/keys/reveal", "GET", async (req, res) => {
-    sendJson2(res, 410, { error: "A credencial não é disponibilizada pela API administrativa" });
+    sendJson2(res, 410, { error: "A credencial nÃƒÂ£o ÃƒÂ© disponibilizada pela API administrativa" });
   }],
   ["/admin/api/events", "GET", (req, res) => sendJson2(res, 200, events)],
   ["/admin/api/live", "GET", (req, res) => {
@@ -1760,10 +1845,10 @@ var server = import_node_http.default.createServer(async (req, res) => {
         const b = Buffer.from(expected);
         const isClientKey = a.length === b.length && import_node_crypto.default.timingSafeEqual(a, b);
         if (!isClientKey && !adminAuth(req)) {
-          return sendJson2(res, 401, { error: { message: "Credencial local inválida", type: "authentication_error" } });
+          return sendJson2(res, 401, { error: { message: "Credencial local invÃƒÂ¡lida", type: "authentication_error" } });
         }
       } else if (process.env.VOKE_PUBLIC === "1" && !isCatalog && !adminAuth(req)) {
-        return sendJson2(res, 401, { error: { message: "Use sua API key pública (crie uma conta no site) ou configure VOKE_CLIENT_API_KEY", type: "authentication_error", code: "missing_public_key" } });
+        return sendJson2(res, 401, { error: { message: "Use sua API key pÃƒÂºblica (crie uma conta no site) ou configure VOKE_CLIENT_API_KEY", type: "authentication_error", code: "missing_public_key" } });
       }
     }
     if (route === "/v1/models" || route === "/models") {
@@ -1788,7 +1873,7 @@ var server = import_node_http.default.createServer(async (req, res) => {
         req.params = { id: decodeURIComponent(route.slice("/api/public/keys/".length)) };
         return deleteKeyHandler(req, res);
       }
-      return sendJson2(res, 404, { error: "rota pública desconhecida" });
+      return sendJson2(res, 404, { error: "rota pÃƒÂºblica desconhecida" });
     }
     if (route === "/admin/api/auth" && req.method === "POST") {
       const body = JSON.parse(await readBody2(req) || "{}");
@@ -1827,7 +1912,7 @@ var server = import_node_http.default.createServer(async (req, res) => {
         res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" });
         return res.end(html);
       } catch {
-        return sendJson2(res, 404, { error: { message: "site público não encontrado", type: "not_found" } });
+        return sendJson2(res, 404, { error: { message: "site pÃƒÂºblico nÃƒÂ£o encontrado", type: "not_found" } });
       }
     }
     if (route === "/admin" || route === "/admin/") {
@@ -1843,10 +1928,10 @@ var server = import_node_http.default.createServer(async (req, res) => {
     if (route.startsWith("/assets/")) {
       const assetName = decodeURIComponent(route.slice("/assets/".length));
       if (!assetName || assetName.includes("..") || assetName.includes("\\") || assetName.includes("/")) {
-        return sendJson2(res, 400, { error: { message: "asset inválido", type: "bad_request" } });
+        return sendJson2(res, 400, { error: { message: "asset invÃƒÂ¡lido", type: "bad_request" } });
       }
       const assetPath = import_node_path3.default.join(ROOT, "assets", assetName);
-      if (!import_node_fs3.default.existsSync(assetPath)) return sendJson2(res, 404, { error: { message: "asset não encontrado", type: "not_found" } });
+      if (!import_node_fs3.default.existsSync(assetPath)) return sendJson2(res, 404, { error: { message: "asset nÃƒÂ£o encontrado", type: "not_found" } });
       const contentType = assetName.endsWith(".glb") ? "model/gltf-binary" : "application/octet-stream";
       res.writeHead(200, { "Content-Type": contentType, "Cache-Control": "public, max-age=3600" });
       return res.end(import_node_fs3.default.readFileSync(assetPath));
@@ -1883,7 +1968,7 @@ server.listen(PORT, process.env.VOKE_BIND || "127.0.0.1", async () => {
     log("provisionamento e renovacao automatica desativados; importe suas credenciais pelo painel");
   }
   if (!process.env.VOKE_CLIENT_API_KEY) {
-    log("AVISO: VOKE_CLIENT_API_KEY não definida; o proxy /v1 está aberto a quem alcançar a porta");
+    log("AVISO: VOKE_CLIENT_API_KEY nÃƒÂ£o definida; o proxy /v1 estÃƒÂ¡ aberto a quem alcanÃƒÂ§ar a porta");
   }
-  if (process.env.VOKE_PUBLIC === "1") log("modo público ativo: /v1 exige API key pública (site) ou VOKE_CLIENT_API_KEY");
+  if (process.env.VOKE_PUBLIC === "1") log("modo pÃƒÂºblico ativo: /v1 exige API key pÃƒÂºblica (site) ou VOKE_CLIENT_API_KEY");
 });
