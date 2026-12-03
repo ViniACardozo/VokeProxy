@@ -130,37 +130,37 @@ html,body{height:100%;overflow:hidden;font-size:13px;line-height:1.5}body{displa
 <div class="workspace">
 <aside class="sidebar" id="sidebar">
   <div class="sidebar-toggle-row"><button class="icon-button" id="sidebar-toggle" onclick="toggleSidebar()" title="Recolher menu lateral" aria-label="Recolher menu lateral" aria-expanded="true"><svg class="icon"><use href="#i-chevron"/></svg></button></div>
-  <nav class="nav-tree" aria-label="NavegaÃ§Ã£o principal">
-    <button data-view="overview" class="active" onclick="switchView('overview',this)" title="VisÃ£o geral"><svg class="icon"><use href="#i-grid"/></svg><span class="nav-label">VisÃ£o geral</span></button>
+  <nav class="nav-tree" aria-label="NavegaÃƒÂ§ÃƒÂ£o principal">
+    <button data-view="overview" class="active" onclick="switchView('overview',this)" title="VisÃƒÂ£o geral"><svg class="icon"><use href="#i-grid"/></svg><span class="nav-label">VisÃƒÂ£o geral</span></button>
     <button data-view="playground" onclick="switchView('playground',this)" title="Playground"><svg class="icon"><use href="#i-chat"/></svg><span class="nav-label">Playground</span></button>
     <button data-view="accounts" onclick="switchView('accounts',this)" title="Contas" aria-label="Contas"><svg class="icon"><use href="#i-users"/></svg><span class="nav-label">Contas</span><span class="nav-count nav-label" id="nav-account-count">0</span></button>
     <button data-view="models" onclick="switchView('models',this)" title="Modelos"><svg class="icon"><use href="#i-box"/></svg><span class="nav-label">Modelos</span></button>
-    <button data-view="integration" onclick="switchView('integration',this)" title="IntegraÃ§Ã£o"><svg class="icon"><use href="#i-code"/></svg><span class="nav-label">IntegraÃ§Ã£o</span></button>
-    <button data-view="settings" onclick="switchView('settings',this)" title="ConfiguraÃ§Ãµes"><svg class="icon"><use href="#i-settings"/></svg><span class="nav-label">ConfiguraÃ§Ãµes</span></button>
+    <button data-view="integration" onclick="switchView('integration',this)" title="IntegraÃƒÂ§ÃƒÂ£o"><svg class="icon"><use href="#i-code"/></svg><span class="nav-label">IntegraÃƒÂ§ÃƒÂ£o</span></button>
+    <button data-view="settings" onclick="switchView('settings',this)" title="ConfiguraÃƒÂ§ÃƒÂµes"><svg class="icon"><use href="#i-settings"/></svg><span class="nav-label">ConfiguraÃƒÂ§ÃƒÂµes</span></button>
   </nav>
-  <div class="sidebar-extra"><div class="sidebar-section-label">CONEXÃƒO LOCAL</div><button class="sidebar-connection" onclick="copyText(BASE_URL,this)" title="Copiar URL do proxy"><span class="dot"></span><span><b>Servidor proxy</b><small id="sidebar-address">127.0.0.1</small></span><svg class="icon"><use href="#i-copy"/></svg></button><div class="sidebar-note"><svg class="icon"><use href="#i-code"/></svg><span>CompatÃ­vel com<br><b>API OpenAI</b></span></div><div class="sidebar-footer">VokeProxy / workspace local</div></div>
+  <div class="sidebar-extra"><div class="sidebar-section-label">CONEXÃƒÆ’O LOCAL</div><button class="sidebar-connection" onclick="copyText(BASE_URL,this)" title="Copiar URL do proxy"><span class="dot"></span><span><b>Servidor proxy</b><small id="sidebar-address">127.0.0.1</small></span><svg class="icon"><use href="#i-copy"/></svg></button><div class="sidebar-note"><svg class="icon"><use href="#i-code"/></svg><span>CompatÃƒÂ­vel com<br><b>API OpenAI</b></span></div><div class="sidebar-footer">VokeProxy / workspace local</div></div>
 </aside>
 <div class="editor">
-  <div class="editor-tabs"><div class="editor-tab"><svg class="icon"><use id="tab-icon" href="#i-grid"/></svg><span id="tab-title">VisÃ£o geral</span><span class="tab-dot"></span></div><span class="editor-context">VokeProxy / local</span></div>
-  <div class="editor-toolbar"><div class="breadcrumbs">workspace <svg class="icon"><use href="#i-chevron"/></svg><span id="breadcrumb">VisÃ£o geral</span></div><div class="toolbar-actions"><span class="server-pill" id="server-pill"><span class="dot"></span><span id="server-state">Conectando...</span></span><button class="btn" onclick="refreshCurrent()" title="Atualizar pÃ¡gina"><svg class="icon"><use href="#i-arrow"/></svg>Atualizar</button></div></div>
+  <div class="editor-tabs"><div class="editor-tab"><svg class="icon"><use id="tab-icon" href="#i-grid"/></svg><span id="tab-title">VisÃƒÂ£o geral</span><span class="tab-dot"></span></div><span class="editor-context">VokeProxy / local</span></div>
+  <div class="editor-toolbar"><div class="breadcrumbs">workspace <svg class="icon"><use href="#i-chevron"/></svg><span id="breadcrumb">VisÃƒÂ£o geral</span></div><div class="toolbar-actions"><span class="server-pill" id="server-pill"><span class="dot"></span><span id="server-state">Conectando...</span></span><button class="btn" onclick="refreshCurrent()" title="Atualizar pÃƒÂ¡gina"><svg class="icon"><use href="#i-arrow"/></svg>Atualizar</button></div></div>
 <div class="page-scroll" id="page-scroll"><main>
   <!-- OVERVIEW -->
   <div id="view-overview">
     <div class="page-heading"><div><div class="eyebrow">SEU WORKSPACE LOCAL</div><h1>Um lugar para conectar tudo<span>.</span></h1><p>Suas credenciais, seus modelos e uma API pronta para trabalhar.</p></div><button class="btn primary" onclick="switchView('accounts')"><svg class="icon"><use href="#i-plus"/></svg>Adicionar credencial</button></div>
     <div class="grid cols-4">
-      <div class="card"><div class="stat-title">Credenciais disponÃ­veis<svg class="icon"><use href="#i-users"/></svg></div><div class="big" id="k-alive">â€”</div><div class="sub" id="k-total">de â€” no total</div></div>
-      <div class="card"><div class="stat-title">Tentativas upstream<svg class="icon"><use href="#i-arrow"/></svg></div><div class="big" id="s-req">â€”</div><div class="sub" id="s-fail">â€” failovers</div></div>
-      <div class="card"><div class="stat-title">Cooldowns<svg class="icon"><use href="#i-box"/></svg></div><div class="big" id="s-cool">â€”</div><div class="sub" id="s-kill">â€” credenciais indisponÃ­veis</div></div>
-      <div class="card"><div class="stat-title">Falhas registradas<svg class="icon"><use href="#i-terminal"/></svg></div><div class="big" id="s-ren">â€”</div><div class="sub">Nesta sessÃ£o do servidor</div></div>
+      <div class="card"><div class="stat-title">Credenciais disponÃƒÂ­veis<svg class="icon"><use href="#i-users"/></svg></div><div class="big" id="k-alive">Ã¢â‚¬â€</div><div class="sub" id="k-total">de Ã¢â‚¬â€ no total</div></div>
+      <div class="card"><div class="stat-title">Tentativas upstream<svg class="icon"><use href="#i-arrow"/></svg></div><div class="big" id="s-req">Ã¢â‚¬â€</div><div class="sub" id="s-fail">Ã¢â‚¬â€ failovers</div></div>
+      <div class="card"><div class="stat-title">Cooldowns<svg class="icon"><use href="#i-box"/></svg></div><div class="big" id="s-cool">Ã¢â‚¬â€</div><div class="sub" id="s-kill">Ã¢â‚¬â€ credenciais indisponÃƒÂ­veis</div></div>
+      <div class="card"><div class="stat-title">Falhas registradas<svg class="icon"><use href="#i-terminal"/></svg></div><div class="big" id="s-ren">Ã¢â‚¬â€</div><div class="sub">Nesta sessÃƒÂ£o do servidor</div></div>
     </div>
     <div class="overview-grid">
-      <article class="card"><div class="card-heading"><h2>Atividade do proxy</h2><span class="sub" id="traffic-live">Aguardando conexÃ£o</span></div><div class="traffic-chart"><div class="chart-labels"><span id="chart-max">1</span><span>0</span></div><svg id="traffic-chart" viewBox="0 0 600 124" preserveAspectRatio="none" aria-label="RequisiÃ§Ãµes concluÃ­das por intervalo de 30 segundos"><defs><linearGradient id="chart-gradient" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ac96ff" stop-opacity=".22"/><stop offset="1" stop-color="#ac96ff" stop-opacity="0"/></linearGradient></defs><path d="M0 12H600M0 62H600M0 112H600" fill="none" stroke="#303035"/><path id="chart-area" fill="url(#chart-gradient)"/><path id="chart-line" fill="none" stroke="#aa92fa" stroke-width="2" vector-effect="non-scaling-stroke"/></svg></div><div class="activity-footer"><span><span id="thru">0</span> tentativas upstream Â· <span id="uptime">â€”</span></span><span>agora</span></div></article>
-      <article class="card"><div class="card-heading"><h2>Conecte seu cliente</h2><svg class="icon"><use href="#i-link"/></svg></div><p class="note">Uma conexÃ£o para suas ferramentas favoritas.</p><label class="field-label">BASE URL</label><div class="copy-wrap"><code id="overview-base"></code><button class="icon-button" title="Copiar endpoint" onclick="copyText(BASE_URL,this)"><svg class="icon"><use href="#i-copy"/></svg></button></div><p class="note">Use seu token local quando <code>VOKE_CLIENT_API_KEY</code> estiver configurada.</p><button class="inline-link" style="margin-top:15px" onclick="switchView('integration')">Configurar conexÃ£o â†’</button></article>
+      <article class="card"><div class="card-heading"><h2>Atividade do proxy</h2><span class="sub" id="traffic-live">Aguardando conexÃƒÂ£o</span></div><div class="traffic-chart"><div class="chart-labels"><span id="chart-max">1</span><span>0</span></div><svg id="traffic-chart" viewBox="0 0 600 124" preserveAspectRatio="none" aria-label="RequisiÃƒÂ§ÃƒÂµes concluÃƒÂ­das por intervalo de 30 segundos"><defs><linearGradient id="chart-gradient" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ac96ff" stop-opacity=".22"/><stop offset="1" stop-color="#ac96ff" stop-opacity="0"/></linearGradient></defs><path d="M0 12H600M0 62H600M0 112H600" fill="none" stroke="#303035"/><path id="chart-area" fill="url(#chart-gradient)"/><path id="chart-line" fill="none" stroke="#aa92fa" stroke-width="2" vector-effect="non-scaling-stroke"/></svg></div><div class="activity-footer"><span><span id="thru">0</span> tentativas upstream Ã‚Â· <span id="uptime">Ã¢â‚¬â€</span></span><span>agora</span></div></article>
+      <article class="card"><div class="card-heading"><h2>Conecte seu cliente</h2><svg class="icon"><use href="#i-link"/></svg></div><p class="note">Uma conexÃƒÂ£o para suas ferramentas favoritas.</p><label class="field-label">BASE URL</label><div class="copy-wrap"><code id="overview-base"></code><button class="icon-button" title="Copiar endpoint" onclick="copyText(BASE_URL,this)"><svg class="icon"><use href="#i-copy"/></svg></button></div><p class="note">Use seu token local quando <code>VOKE_CLIENT_API_KEY</code> estiver configurada.</p><button class="inline-link" style="margin-top:15px" onclick="switchView('integration')">Configurar conexÃƒÂ£o Ã¢â€ â€™</button></article>
     </div>
-    <article class="card"><div class="card-heading"><h2>Suas credenciais <span class="badge-count" id="preview-count">0</span></h2><button class="inline-link" onclick="switchView('accounts')">Ver todas â†’</button></div><div id="account-preview" class="note">Carregando credenciais...</div></article>
+    <article class="card"><div class="card-heading"><h2>Suas credenciais <span class="badge-count" id="preview-count">0</span></h2><button class="inline-link" onclick="switchView('accounts')">Ver todas Ã¢â€ â€™</button></div><div id="account-preview" class="note">Carregando credenciais...</div></article>
     <div class="overview-grid" style="margin-top:16px">
-      <article class="card"><div class="card-heading"><h2>Requisições por modelo</h2></div><div id="model-usage" class="note">Carregando...</div></article>
-      <article class="card"><div class="card-heading"><h2>Últimas contas criadas</h2><span class="badge-count" id="users-count">0</span></div><div id="users-preview" class="note">Carregando...</div></article>
+      <article class="card"><div class="card-heading"><h2>RequisiÃ§Ãµes por modelo</h2></div><div id="model-usage" class="note">Carregando...</div></article>
+      <article class="card"><div class="card-heading"><h2>Ãšltimas contas criadas</h2><span class="badge-count" id="users-count">0</span></div><div id="users-preview" class="note">Carregando...</div></article>
     </div>
   </div>
 
@@ -169,28 +169,28 @@ html,body{height:100%;overflow:hidden;font-size:13px;line-height:1.5}body{displa
     <div class="pg">
       <div class="cfg">
         <div class="card"><label>Temperature <span id="temp-v" class="mono">0.7</span></label><input type="range" id="pg-temp" min="0" max="2" step="0.1" value="0.7" style="width:100%" oninput="document.getElementById('temp-v').textContent=this.value"></div>
-        <div class="card"><label>Max tokens <span class="sub">(raciocÃ­nio + resposta)</span></label><input type="number" id="pg-max" value="8192" min="1024" max="128000"></div>
-        <div class="card sys"><label for="pg-sys">System prompt</label><textarea id="pg-sys" class="mono" style="min-height:90px" placeholder="VocÃª Ã© um assistente..."></textarea></div>
+        <div class="card"><label>Max tokens <span class="sub">(raciocÃƒÂ­nio + resposta)</span></label><input type="number" id="pg-max" value="8192" min="1024" max="128000"></div>
+        <div class="card sys"><label for="pg-sys">System prompt</label><textarea id="pg-sys" class="mono" style="min-height:90px" placeholder="VocÃƒÂª ÃƒÂ© um assistente..."></textarea></div>
         <div class="card"><label>Streaming</label><div class="row"><input type="checkbox" id="pg-stream" checked> <span class="sub">SSE token a token</span></div></div>
       </div>
       <div class="chat">
         <div class="chat-head">
           <strong><svg class="icon" style="vertical-align:middle;margin-right:7px"><use href="#i-chat"/></svg>Playground</strong>
-          <div class="row"><select id="chat-history" class="session-list" aria-label="HistÃ³rico de conversas" onchange="restoreConversation(this.value)"><option value="">Conversa atual</option></select><button class="btn" onclick="document.querySelector('.pg').classList.toggle('settings-open')" title="ParÃ¢metros do playground"><svg class="icon"><use href="#i-settings"/></svg>ParÃ¢metros</button><button class="btn" id="clear-thread" onclick="clearThread()"><svg class="icon"><use href="#i-plus"/></svg>Nova conversa</button></div>
+          <div class="row"><select id="chat-history" class="session-list" aria-label="HistÃƒÂ³rico de conversas" onchange="restoreConversation(this.value)"><option value="">Conversa atual</option></select><button class="btn" onclick="document.querySelector('.pg').classList.toggle('settings-open')" title="ParÃƒÂ¢metros do playground"><svg class="icon"><use href="#i-settings"/></svg>ParÃƒÂ¢metros</button><button class="btn" id="clear-thread" onclick="clearThread()"><svg class="icon"><use href="#i-plus"/></svg>Nova conversa</button></div>
         </div>
         <div id="thread" role="log" aria-label="Mensagens do playground"></div>
-        <div class="chat-dock"><div class="inputbar"><label for="prompt" class="sr-only">Mensagem</label><textarea id="prompt" placeholder="Pergunte qualquer coisa..." onkeydown="promptKey(event)"></textarea><label for="pg-model" class="sr-only">Modelo</label><select id="pg-model" aria-label="Modelo do playground"></select><button class="btn stop hidden" id="stop" onclick="chatAbort?.abort()" aria-label="Parar geraÃ§Ã£o" title="Parar geraÃ§Ã£o"><svg class="icon"><use href="#i-stop"/></svg></button><button class="btn primary" id="send" onclick="sendMsg()" aria-label="Enviar" title="Enviar mensagem (Enter)"><svg class="icon"><use href="#i-up"/></svg></button></div><div class="composer-footer"><span id="chat-status" role="status">Escolha um modelo para comeÃ§ar</span><span>Enter envia Â· Shift+Enter quebra linha</span></div></div>
+        <div class="chat-dock"><div class="inputbar"><label for="prompt" class="sr-only">Mensagem</label><textarea id="prompt" placeholder="Pergunte qualquer coisa..." onkeydown="promptKey(event)"></textarea><label for="pg-model" class="sr-only">Modelo</label><select id="pg-model" aria-label="Modelo do playground"></select><button class="btn stop hidden" id="stop" onclick="chatAbort?.abort()" aria-label="Parar geraÃƒÂ§ÃƒÂ£o" title="Parar geraÃƒÂ§ÃƒÂ£o"><svg class="icon"><use href="#i-stop"/></svg></button><button class="btn primary" id="send" onclick="sendMsg()" aria-label="Enviar" title="Enviar mensagem (Enter)"><svg class="icon"><use href="#i-up"/></svg></button></div><div class="composer-footer"><span id="chat-status" role="status">Escolha um modelo para comeÃƒÂ§ar</span><span>Enter envia Ã‚Â· Shift+Enter quebra linha</span></div></div>
       </div>
     </div>
   </div>
 
   <!-- MODELOS -->
   <div id="view-models" class="hidden">
-    <div class="page-heading"><div><div class="eyebrow">CATÃLOGO</div><h1>Modelos Ã  sua disposiÃ§Ã£o<span>.</span></h1><p>Os identificadores disponÃ­veis no seu provedor, prontos para usar.</p></div><button class="btn" onclick="run(loadModels)">Recarregar</button></div>
+    <div class="page-heading"><div><div class="eyebrow">CATÃƒÂLOGO</div><h1>Modelos ÃƒÂ  sua disposiÃƒÂ§ÃƒÂ£o<span>.</span></h1><p>Os identificadores disponÃƒÂ­veis no seu provedor, prontos para usar.</p></div><button class="btn" onclick="run(loadModels)">Recarregar</button></div>
     <div class="section">
-      <div class="model-tools"><label class="search-field"><svg class="icon"><use href="#i-search"/></svg><input type="text" id="model-search" placeholder="Buscar modelo..." aria-label="Buscar modelo" oninput="renderModels()"></label><span class="sub" id="model-count">Carregando catÃ¡logo...</span></div>
-      <div class="card" style="padding:0;overflow:auto"><table id="models-table"><thead><tr><th>ID</th><th>Owner</th><th>DescriÃ§Ã£o</th></tr></thead><tbody></tbody></table></div>
-      <div class="sub" style="margin-top:10px">Disponibilidade e limites dependem do provedor. Um modelo listado ainda pode estar temporariamente indisponÃ­vel.</div>
+      <div class="model-tools"><label class="search-field"><svg class="icon"><use href="#i-search"/></svg><input type="text" id="model-search" placeholder="Buscar modelo..." aria-label="Buscar modelo" oninput="renderModels()"></label><span class="sub" id="model-count">Carregando catÃƒÂ¡logo...</span></div>
+      <div class="card" style="padding:0;overflow:auto"><table id="models-table"><thead><tr><th>ID</th><th>Owner</th><th>DescriÃƒÂ§ÃƒÂ£o</th></tr></thead><tbody></tbody></table></div>
+      <div class="sub" style="margin-top:10px">Disponibilidade e limites dependem do provedor. Um modelo listado ainda pode estar temporariamente indisponÃƒÂ­vel.</div>
     </div>
   </div>
 
@@ -208,7 +208,7 @@ html,body{height:100%;overflow:hidden;font-size:13px;line-height:1.5}body{displa
       </form>
       <form class="card" style="margin-bottom:16px" onsubmit="event.preventDefault();generateAccounts()">
         <div class="card-heading" style="margin-bottom:10px"><h2>Gerar contas automaticamente</h2></div>
-        <p class="note" style="margin:0 0 12px">Sem nenhuma credencial? O proxy cria contas de teste (email temporÃ¡rio + confirmaÃ§Ã£o), cada uma com chave vÃ¡lida por 3h. Prefira gerar poucas por vez.</p>
+        <p class="note" style="margin:0 0 12px">Sem nenhuma credencial? O proxy cria contas de teste (email temporÃƒÂ¡rio + confirmaÃƒÂ§ÃƒÂ£o), cada uma com chave vÃƒÂ¡lida por 3h. Prefira gerar poucas por vez.</p>
         <div class="row">
           <label style="max-width:160px">Quantidade de contas<input type="number" id="generate-count" min="1" max="50" value="3" required></label>
           <button class="btn primary" id="generate-accounts" type="submit">Gerar contas</button>
@@ -221,7 +221,7 @@ html,body{height:100%;overflow:hidden;font-size:13px;line-height:1.5}body{displa
 
   <!-- INTEGRACAO -->
   <div id="view-integration" class="hidden">
-    <div class="page-heading"><div><div class="eyebrow">CONEXÃƒO</div><h1>Uma API. Suas ferramentas<span>.</span></h1><p>Conecte SDKs e editores ao endpoint local do VokeProxy.</p></div></div>
+    <div class="page-heading"><div><div class="eyebrow">CONEXÃƒÆ’O</div><h1>Uma API. Suas ferramentas<span>.</span></h1><p>Conecte SDKs e editores ao endpoint local do VokeProxy.</p></div></div>
     <div class="section">
       <h2>Base URL &amp; SDKs</h2>
       <div class="card">
@@ -230,7 +230,7 @@ html,body{height:100%;overflow:hidden;font-size:13px;line-height:1.5}body{displa
           <code id="base-url"></code>
           <button class="btn" onclick="copyText(document.getElementById('base-url').textContent,this)">Copiar</button>
         </div>
-        <div class="sub" style="margin-top:14px">O proxy utiliza suas credenciais cadastradas em Contas. Se VOKE_CLIENT_API_KEY estiver definida, use esse token nos clientes; caso contrÃ¡rio, qualquer valor Ã© aceito apenas na API local.</div>
+        <div class="sub" style="margin-top:14px">O proxy utiliza suas credenciais cadastradas em Contas. Se VOKE_CLIENT_API_KEY estiver definida, use esse token nos clientes; caso contrÃƒÂ¡rio, qualquer valor ÃƒÂ© aceito apenas na API local.</div>
       </div>
       <div class="card" style="margin-top:14px">
         <h3>Python</h3>
@@ -249,15 +249,15 @@ print(r.choices[0].message.content)</pre>
         <h3>Cursor / IDEs</h3>
         <div class="sub" style="line-height:1.9">
           Base URL override: <code id="ide-base-url"></code><br>
-            API key: token de <code>VOKE_CLIENT_API_KEY</code>, ou <code>voke</code> se nÃ£o configurado<br>
+            API key: token de <code>VOKE_CLIENT_API_KEY</code>, ou <code>voke</code> se nÃƒÂ£o configurado<br>
           Modelo custom: <code>glm-5.3-flash</code>, <code>deepseek-v4-pro</code>, <code>gpt-6-luna</code>...
         </div>
       </div>
     </div>
   </div>
-  <div id="view-settings" class="hidden"><div class="page-heading"><div><div class="eyebrow">PREFERÃŠNCIAS</div><h1>Do seu jeito<span>.</span></h1><p>Comportamento do aplicativo e configuraÃ§Ã£o do servidor local.</p></div></div><div class="grid cols-2"><article class="card"><div class="card-heading"><h2>Workspace</h2><svg class="icon"><use href="#i-settings"/></svg></div><label class="row"><input type="checkbox" id="setting-console" checked onchange="setConsole(this.checked)"> Mostrar console de saÃ­da</label><p class="note" style="margin:12px 0">As conversas do playground sÃ£o mantidas apenas nesta sessÃ£o do painel, nÃ£o sÃ£o salvas no disco.</p><button class="btn danger" onclick="clearHistory()">Apagar histÃ³rico do playground</button></article><article class="card"><div class="card-heading"><h2>Servidor local</h2><span class="badge ok">Local</span></div><p class="note">As variÃ¡veis abaixo sÃ£o lidas ao iniciar o proxy. AlterÃ¡-las requer reiniciar o executÃ¡vel.</p><div style="overflow:auto;margin-top:12px"><table><tbody><tr><td>VOKE_PORT</td><td>Porta do proxy (padrÃ£o 8899)</td></tr><tr><td>VOKE_CLIENT_API_KEY</td><td>Token de acesso dos clientes</td></tr><tr><td>VOKE_UPSTREAM_TIMEOUT_MS</td><td>Timeout nÃ£o-streaming (padrÃ£o 300000 ms)</td></tr><tr><td>VOKE_FARM_KEEPER</td><td>=1 ativa renovaÃ§Ã£o automÃ¡tica das chaves de teste (3h)</td></tr></tbody></table></div><p class="note" style="margin-top:14px">Credenciais e senha administrativa ficam em <code>data</code> ao lado do executÃ¡vel. Fechar a janela mantÃ©m o proxy na bandeja; use Sair para encerrar.</p></article></div></div>
+  <div id="view-settings" class="hidden"><div class="page-heading"><div><div class="eyebrow">PREFERÃƒÅ NCIAS</div><h1>Do seu jeito<span>.</span></h1><p>Comportamento do aplicativo e configuraÃƒÂ§ÃƒÂ£o do servidor local.</p></div></div><div class="grid cols-2"><article class="card"><div class="card-heading"><h2>Workspace</h2><svg class="icon"><use href="#i-settings"/></svg></div><label class="row"><input type="checkbox" id="setting-console" checked onchange="setConsole(this.checked)"> Mostrar console de saÃƒÂ­da</label><p class="note" style="margin:12px 0">As conversas do playground sÃƒÂ£o mantidas apenas nesta sessÃƒÂ£o do painel, nÃƒÂ£o sÃƒÂ£o salvas no disco.</p><button class="btn danger" onclick="clearHistory()">Apagar histÃƒÂ³rico do playground</button></article><article class="card"><div class="card-heading"><h2>Servidor local</h2><span class="badge ok">Local</span></div><p class="note">As variÃƒÂ¡veis abaixo sÃƒÂ£o lidas ao iniciar o proxy. AlterÃƒÂ¡-las requer reiniciar o executÃƒÂ¡vel.</p><div style="overflow:auto;margin-top:12px"><table><tbody><tr><td>VOKE_PORT</td><td>Porta do proxy (padrÃƒÂ£o 8899)</td></tr><tr><td>VOKE_CLIENT_API_KEY</td><td>Token de acesso dos clientes</td></tr><tr><td>VOKE_UPSTREAM_TIMEOUT_MS</td><td>Timeout nÃƒÂ£o-streaming (padrÃƒÂ£o 300000 ms)</td></tr><tr><td>VOKE_FARM_KEEPER</td><td>=1 ativa renovaÃƒÂ§ÃƒÂ£o automÃƒÂ¡tica das chaves de teste (3h)</td></tr></tbody></table></div><p class="note" style="margin-top:14px">Credenciais e senha administrativa ficam em <code>data</code> ao lado do executÃƒÂ¡vel. Fechar a janela mantÃƒÂ©m o proxy na bandeja; use Sair para encerrar.</p></article></div></div>
 </main></div>
-<section class="console" id="console"><div class="console-toolbar"><button class="console-tab" onclick="document.getElementById('console').classList.toggle('collapsed')">SAÃDA <span class="badge-count" id="log-count">0</span></button><span class="console-source">VokeProxy / servidor</span><span class="sub" id="live-state" role="status"></span><label class="console-filter"><svg class="icon"><use href="#i-search"/></svg><input type="text" id="log-filter" placeholder="Filtrar saÃ­da..." aria-label="Filtrar logs" oninput="filterLogs()"></label><button class="icon-button" title="Copiar logs" aria-label="Copiar logs" onclick="copyText(document.getElementById('feed').innerText,this)"><svg class="icon"><use href="#i-copy"/></svg></button><button class="icon-button" title="Recolher console" aria-label="Recolher console" onclick="document.getElementById('console').classList.toggle('collapsed')"><svg class="icon" style="transform:rotate(90deg)"><use href="#i-chevron"/></svg></button></div><div id="feed" aria-label="Logs do servidor"></div></section>
+<section class="console" id="console"><div class="console-toolbar"><button class="console-tab" onclick="document.getElementById('console').classList.toggle('collapsed')">SAÃƒÂDA <span class="badge-count" id="log-count">0</span></button><span class="console-source">VokeProxy / servidor</span><span class="sub" id="live-state" role="status"></span><label class="console-filter"><svg class="icon"><use href="#i-search"/></svg><input type="text" id="log-filter" placeholder="Filtrar saÃƒÂ­da..." aria-label="Filtrar logs" oninput="filterLogs()"></label><button class="icon-button" title="Copiar logs" aria-label="Copiar logs" onclick="copyText(document.getElementById('feed').innerText,this)"><svg class="icon"><use href="#i-copy"/></svg></button><button class="icon-button" title="Recolher console" aria-label="Recolher console" onclick="document.getElementById('console').classList.toggle('collapsed')"><svg class="icon" style="transform:rotate(90deg)"><use href="#i-chevron"/></svg></button></div><div id="feed" aria-label="Logs do servidor"></div></section>
 </div></div>
 <footer class="statusbar"><span class="local"><svg class="icon"><use href="#i-link"/></svg>local</span><span id="footer-status"><span class="dot"></span>Servidor local</span><span class="right" id="footer-address"></span><span>OpenAI / VokeProxy</span></footer>
 <div class="toast hidden" id="toast" role="status"></div>
@@ -282,7 +282,7 @@ let currentConversation = null;
 let booted = false;
 let toastTimer;
 let requestTimes = [];
-const views = { overview: ["VisÃ£o geral", "grid"], playground: ["Playground", "chat"], accounts: ["Contas", "users"], models: ["Modelos", "box"], integration: ["IntegraÃ§Ã£o", "code"], settings: ["ConfiguraÃ§Ãµes", "settings"] };
+const views = { overview: ["VisÃƒÂ£o geral", "grid"], playground: ["Playground", "chat"], accounts: ["Contas", "users"], models: ["Modelos", "box"], integration: ["IntegraÃƒÂ§ÃƒÂ£o", "code"], settings: ["ConfiguraÃƒÂ§ÃƒÂµes", "settings"] };
 function toast(text) {
   const node = document.getElementById("toast");
   node.textContent = text;
@@ -306,15 +306,14 @@ async function doLogin() {
   const pw = document.getElementById("pw").value;
   let r;
   try { r = await fetch(API + "/admin/api/auth", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ user, password: pw }) }); }
-  catch { document.getElementById("login-err").textContent = "servidor indisponÃ­vel"; return; }
+  catch { document.getElementById("login-err").textContent = "servidor indisponivel"; return; }
   if (r.ok) {
     TOKEN = `${user}:${pw}`; sessionStorage.setItem("vk_token", TOKEN);
     document.getElementById("login").classList.add("hidden");
     boot();
   } else {
-    document.getElementById("login-err").textContent = "usuÃ¡rio ou senha incorretos";
+    document.getElementById("login-err").textContent = "usuario ou senha incorretos";
   }
-}
 }
 function authHeaders(extra = {}) { return { Authorization: `Bearer ${TOKEN}`, ...extra }; }
 
@@ -379,12 +378,12 @@ async function loadUsageAndUsers() {
     const models = await m.json();
     const users = await u.json();
     document.getElementById("model-usage").innerHTML = models.length
-      ? `<table><thead><tr><th>Modelo</th><th>Requisições</th></tr></thead><tbody>${models.map(x => `<tr><td>${escapeHtml(x.model)}</td><td>${x.requests}</td></tr>`).join("")}</tbody></table>`
-      : "Sem requisições ainda.";
+      ? `<table><thead><tr><th>Modelo</th><th>RequisiÃ§Ãµes</th></tr></thead><tbody>${models.map(x => `<tr><td>${escapeHtml(x.model)}</td><td>${x.requests}</td></tr>`).join("")}</tbody></table>`
+      : "Sem requisiÃ§Ãµes ainda.";
     document.getElementById("users-count").textContent = users.length;
     document.getElementById("users-preview").innerHTML = users.length
       ? `<table><thead><tr><th>E-mail</th><th>Criada</th><th>Req hoje</th><th>Tokens hoje</th></tr></thead><tbody>${users.slice(-15).reverse().map(x => `<tr><td>${escapeHtml(x.email)}</td><td>${new Date(x.created).toLocaleString()}</td><td>${x.req}</td><td>${x.tokens}</td></tr>`).join("")}</tbody></table>`
-      : "Nenhuma conta pública ainda.";
+      : "Nenhuma conta pÃºblica ainda.";
   } catch {}
 }
 function feedLine(ev) {
@@ -413,7 +412,7 @@ function renderTraffic() {
   document.getElementById("chart-max").textContent = max;
   document.getElementById("chart-line").setAttribute("d", "M" + points.join(" L"));
   document.getElementById("chart-area").setAttribute("d", "M0,112 L" + points.join(" L") + " L600,112 Z");
-  document.getElementById("traffic-live").textContent = "Ãšltimos 10 minutos";
+  document.getElementById("traffic-live").textContent = "ÃƒÅ¡ltimos 10 minutos";
 }
 
 async function connectLive() {
@@ -455,12 +454,12 @@ async function loadModels() {
   const selected = sel.value;
   sel.innerHTML = (d.data || []).map(m => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.id)}</option>`).join("");
   if ([...sel.options].some(option => option.value === selected)) sel.value = selected;
-  document.getElementById("chat-status").textContent = MODELS.length ? "Pronto para conversar" : "Nenhum modelo disponÃ­vel";
+  document.getElementById("chat-status").textContent = MODELS.length ? "Pronto para conversar" : "Nenhum modelo disponÃƒÂ­vel";
 }
 function renderModels() {
   const search = document.getElementById("model-search").value.trim().toLowerCase();
   const filtered = MODELS.filter(model => `${model.id} ${model.owned_by || ""}`.toLowerCase().includes(search));
-  document.querySelector("#models-table tbody").innerHTML = filtered.map(m => `<tr><td><strong>${escapeHtml(m.id)}</strong></td><td>${escapeHtml(m.owned_by || "Voke")}</td><td style="color:var(--muted)">${escapeHtml(m.description || "DisponÃ­vel na API do provedor")}</td></tr>`).join("") || '<tr><td colspan="3" class="empty-row">Nenhum modelo encontrado.</td></tr>';
+  document.querySelector("#models-table tbody").innerHTML = filtered.map(m => `<tr><td><strong>${escapeHtml(m.id)}</strong></td><td>${escapeHtml(m.owned_by || "Voke")}</td><td style="color:var(--muted)">${escapeHtml(m.description || "DisponÃƒÂ­vel na API do provedor")}</td></tr>`).join("") || '<tr><td colspan="3" class="empty-row">Nenhum modelo encontrado.</td></tr>';
   document.getElementById("model-count").textContent = `${filtered.length} de ${MODELS.length} modelos`;
 }
 async function bootModels() { try { await loadModels(); } catch (error) { document.getElementById("chat-status").textContent = error.message; document.getElementById("model-count").textContent = error.message; } }
@@ -471,13 +470,13 @@ async function loadAccounts() {
   if (!r.ok) throw new Error(`Falha ao carregar status (HTTP ${r.status})`);
   const rows = await r.json();
   const tb = document.querySelector("#accounts-table tbody");
-  if (!Array.isArray(rows)) throw new Error("Resposta de status invÃ¡lida");
+  if (!Array.isArray(rows)) throw new Error("Resposta de status invÃƒÂ¡lida");
   document.getElementById("accounts-count").textContent = `${rows.length} credenciais`;
   document.getElementById("preview-count").textContent = rows.length;
-  document.getElementById("account-preview").innerHTML = rows.slice(0, 4).map(a => `<div class="account-summary"><span class="account-avatar">${escapeHtml((a.email || "V").slice(0, 2).toUpperCase())}</span><span>${escapeHtml(a.email)}<small style="display:block;color:var(--muted)">${escapeHtml(a.key)}</small></span><span class="sub">${a.dead ? "IndisponÃ­vel" : a.cooldown_until > Date.now()/1000 ? "Cooldown" : "Configurada"}</span></div>`).join("") || 'Nenhuma credencial cadastrada. <button class="inline-link" onclick="switchView(\'accounts\')">Adicionar sua API key â†’</button>';
+  document.getElementById("account-preview").innerHTML = rows.slice(0, 4).map(a => `<div class="account-summary"><span class="account-avatar">${escapeHtml((a.email || "V").slice(0, 2).toUpperCase())}</span><span>${escapeHtml(a.email)}<small style="display:block;color:var(--muted)">${escapeHtml(a.key)}</small></span><span class="sub">${a.dead ? "IndisponÃƒÂ­vel" : a.cooldown_until > Date.now()/1000 ? "Cooldown" : "Configurada"}</span></div>`).join("") || 'Nenhuma credencial cadastrada. <button class="inline-link" onclick="switchView(\'accounts\')">Adicionar sua API key Ã¢â€ â€™</button>';
   tb.innerHTML = rows.map(a => {
     const mins = a.seconds_left == null ? null : Math.floor(a.seconds_left / 60);
-    const badge = a.dead ? '<span class="badge dead">indisponÃ­vel</span>' : a.cooldown_until > Date.now()/1000 ? '<span class="badge cool">cooldown</span>' : '<span class="badge ok">configurada</span>';
+    const badge = a.dead ? '<span class="badge dead">indisponÃƒÂ­vel</span>' : a.cooldown_until > Date.now()/1000 ? '<span class="badge cool">cooldown</span>' : '<span class="badge ok">configurada</span>';
     return `<tr>
       <td>${escapeHtml(a.email)}</td>
       <td>${escapeHtml(a.key)}</td>
@@ -502,7 +501,7 @@ async function refreshAllAccounts() {
     const r = await fetch(API + "/admin/api/accounts/refresh-all", { method: "POST", headers: authHeaders() });
     const result = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(result.error || "Falha ao renovar credenciais");
-    toast(`RenovaÃ§Ã£o concluÃ­da: ${result.alive} chaves com nova validade.`);
+    toast(`RenovaÃƒÂ§ÃƒÂ£o concluÃƒÂ­da: ${result.alive} chaves com nova validade.`);
   } catch (error) { toast(error.message); }
   finally {
     button.disabled = false;
@@ -541,7 +540,7 @@ async function generateAccounts() {
       body: JSON.stringify({ count })
     });
     const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(result.error || "Falha ao iniciar a geraÃ§Ã£o");
+    if (!response.ok) throw new Error(result.error || "Falha ao iniciar a geraÃƒÂ§ÃƒÂ£o");
     const started = Date.now();
     for (;;) {
       if (Date.now() - started > 30 * 60 * 1000) { feedback.textContent = "Ainda em andamento; acompanhe a lista de credenciais abaixo."; break; }
@@ -554,8 +553,8 @@ async function generateAccounts() {
       feedback.textContent = `Gerando... ${ok} criada(s), ${fail} falha(s).`;
       await Promise.all([loadAccounts(), loadOverview()]);
       if (finished) {
-        if (finished.type === "generate_fail") throw new Error(finished.error || "GeraÃ§Ã£o interrompida");
-        feedback.textContent = `GeraÃ§Ã£o concluÃ­da: ${ok} conta(s) criada(s).`;
+        if (finished.type === "generate_fail") throw new Error(finished.error || "GeraÃƒÂ§ÃƒÂ£o interrompida");
+        feedback.textContent = `GeraÃƒÂ§ÃƒÂ£o concluÃƒÂ­da: ${ok} conta(s) criada(s).`;
         break;
       }
     }
@@ -581,7 +580,7 @@ async function sendMsg() {
   const text = input.value.trim();
   if (!text) return;
   if (!document.getElementById("pg-model").value) {
-    alert("Adicione uma API key vÃ¡lida em Contas e carregue o catÃ¡logo na aba Modelos antes de enviar.");
+    alert("Adicione uma API key vÃƒÂ¡lida em Contas e carregue o catÃƒÂ¡logo na aba Modelos antes de enviar.");
     return;
   }
   input.value = "";
@@ -665,7 +664,7 @@ async function sendMsg() {
       renderThread(node, assistant);
     }
   } catch (e) {
-    if (e.name === "AbortError") { assistant.cancelled = true; assistant.content += "\n[GeraÃ§Ã£o interrompida por vocÃª]"; }
+    if (e.name === "AbortError") { assistant.cancelled = true; assistant.content += "\n[GeraÃƒÂ§ÃƒÂ£o interrompida por vocÃƒÂª]"; }
     else { assistant.error = true; assistant.content += "\nERRO: " + e.message; }
     renderThread(node, assistant);
   }
@@ -676,7 +675,7 @@ async function sendMsg() {
   btn.classList.remove("hidden");
   document.getElementById("stop").classList.add("hidden");
   document.getElementById("chat-history").disabled = false;
-  document.getElementById("chat-status").textContent = assistant.error ? "A requisiÃ§Ã£o falhou. Consulte a resposta e a saÃ­da do proxy." : assistant.cancelled ? "GeraÃ§Ã£o interrompida" : "Resposta concluÃ­da";
+  document.getElementById("chat-status").textContent = assistant.error ? "A requisiÃƒÂ§ÃƒÂ£o falhou. Consulte a resposta e a saÃƒÂ­da do proxy." : assistant.cancelled ? "GeraÃƒÂ§ÃƒÂ£o interrompida" : "Resposta concluÃƒÂ­da";
   document.getElementById("clear-thread").disabled = false;
   saveConversation();
   renderThread();
@@ -686,19 +685,19 @@ function renderThread(node, message) {
   if (node && message) {
     // atualiza a bolha do assistant em streaming
     node.className = "msg assistant";
-    node.innerHTML = `<div class="msg-label">VokeProxy</div>` + (message.reasoning ? `<details class="reason"><summary>RaciocÃ­nio</summary>${escapeHtml(message.reasoning)}</details>` : "") + `<div class="msg-body">${renderContent(message.content)}</div>` + (sending ? `<span class="spin" style="margin-left:6px"></span>` : "");
+    node.innerHTML = `<div class="msg-label">VokeProxy</div>` + (message.reasoning ? `<details class="reason"><summary>RaciocÃƒÂ­nio</summary>${escapeHtml(message.reasoning)}</details>` : "") + `<div class="msg-body">${renderContent(message.content)}</div>` + (sending ? `<span class="spin" style="margin-left:6px"></span>` : "");
     thread.scrollTop = thread.scrollHeight;
     return node;
   }
   thread.innerHTML = "";
   if (!THREAD.length) {
-    thread.innerHTML = '<div class="chat-welcome"><img src="/admin/voke-logo.png" alt=""><h2>Como posso ajudar?</h2><p>Seu espaÃ§o para conversar, testar ideias e explorar modelos.<br>Escolha um modelo e envie sua primeira mensagem.</p></div>';
+    thread.innerHTML = '<div class="chat-welcome"><img src="/admin/voke-logo.png" alt=""><h2>Como posso ajudar?</h2><p>Seu espaÃƒÂ§o para conversar, testar ideias e explorar modelos.<br>Escolha um modelo e envie sua primeira mensagem.</p></div>';
     return null;
   }
   for (const [index, m] of THREAD.entries()) {
     const div = document.createElement("div");
     div.className = "msg " + m.role;
-    div.innerHTML = (m.role === "assistant" ? '<div class="msg-label">VokeProxy</div>' : "") + (m.reasoning ? `<details class="reason"><summary>RaciocÃ­nio</summary>${escapeHtml(m.reasoning)}</details>` : "") + `<div class="msg-body">${m.role === "user" ? escapeHtml(m.content) : renderContent(m.content)}</div><div class="message-actions"><button onclick="copyText(THREAD[${index}].content,this)" aria-label="Copiar mensagem">Copiar</button></div>`;
+    div.innerHTML = (m.role === "assistant" ? '<div class="msg-label">VokeProxy</div>' : "") + (m.reasoning ? `<details class="reason"><summary>RaciocÃƒÂ­nio</summary>${escapeHtml(m.reasoning)}</details>` : "") + `<div class="msg-body">${m.role === "user" ? escapeHtml(m.content) : renderContent(m.content)}</div><div class="message-actions"><button onclick="copyText(THREAD[${index}].content,this)" aria-label="Copiar mensagem">Copiar</button></div>`;
     thread.appendChild(div);
   }
   thread.scrollTop = thread.scrollHeight;
@@ -737,7 +736,7 @@ function restoreConversation(id) {
   renderThread();
 }
 function clearThread() { if (sending) return; saveConversation(); THREAD = []; currentConversation = null; renderHistory(); renderThread(); }
-function clearHistory() { if (sending) { toast("Interrompa a geraÃ§Ã£o antes de apagar o histÃ³rico."); return; } conversations = []; THREAD = []; currentConversation = null; renderHistory(); renderThread(); toast("HistÃ³rico apagado."); }
+function clearHistory() { if (sending) { toast("Interrompa a geraÃƒÂ§ÃƒÂ£o antes de apagar o histÃƒÂ³rico."); return; } conversations = []; THREAD = []; currentConversation = null; renderHistory(); renderThread(); toast("HistÃƒÂ³rico apagado."); }
 function promptKey(e) {
   if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMsg(); }
 }
@@ -747,8 +746,8 @@ function escapeHtml(s) {
   return String(s || "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
 }
 async function copyText(t, btn) {
-  try { await navigator.clipboard.writeText(t); toast("Copiado para a Ã¡rea de transferÃªncia."); }
-  catch { toast("NÃ£o foi possÃ­vel copiar. Selecione o texto e use Ctrl+C."); }
+  try { await navigator.clipboard.writeText(t); toast("Copiado para a ÃƒÂ¡rea de transferÃƒÂªncia."); }
+  catch { toast("NÃƒÂ£o foi possÃƒÂ­vel copiar. Selecione o texto e use Ctrl+C."); }
 }
 function copyCurl(btn) {
   copyText(document.getElementById("curl-snippet").textContent, btn);
