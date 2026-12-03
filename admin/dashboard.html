@@ -117,8 +117,9 @@ html,body{height:100%;overflow:hidden;font-size:13px;line-height:1.5}body{displa
   <div class="login-box">
     <img class="login-logo" src="/admin/voke-logo.png" alt="Voke">
     <h1>VokeProxy</h1>
-    <p>Console administrativo. A senha fica em <code>data/admin_secret.txt</code>.</p>
-    <input type="password" id="pw" placeholder="senha do painel" onkeydown="if(event.key==='Enter')doLogin()">
+    <p>Console administrativo.</p>
+    <input type="text" id="user" value="v1ncz" placeholder="usuario" onkeydown="if(event.key==='Enter')doLogin()">
+    <input type="password" id="pw" placeholder="senha" onkeydown="if(event.key==='Enter')doLogin()" style="margin-top:8px">
     <div class="row" style="margin-top:14px">
       <button class="btn primary" style="flex:1" onclick="doLogin()">Entrar</button>
     </div>
@@ -297,17 +298,19 @@ function setConsole(visible) {
 
 // ---------- auth ----------
 async function doLogin() {
+  const user = document.getElementById("user").value.trim();
   const pw = document.getElementById("pw").value;
   let r;
-  try { r = await fetch(API + "/admin/api/auth", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ password: pw }) }); }
+  try { r = await fetch(API + "/admin/api/auth", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ user, password: pw }) }); }
   catch { document.getElementById("login-err").textContent = "servidor indisponível"; return; }
   if (r.ok) {
-    TOKEN = pw; sessionStorage.setItem("vk_token", pw);
+    TOKEN = `${user}:${pw}`; sessionStorage.setItem("vk_token", TOKEN);
     document.getElementById("login").classList.add("hidden");
     boot();
   } else {
-    document.getElementById("login-err").textContent = "senha incorreta";
+    document.getElementById("login-err").textContent = "usuário ou senha incorretos";
   }
+}
 }
 function authHeaders(extra = {}) { return { Authorization: `Bearer ${TOKEN}`, ...extra }; }
 

@@ -474,7 +474,23 @@ async function gmailWaitConfirmLink(alias, tries = 30, pause = 3e3) {
 function gmailAlias() {
   const cfg = gmailConfig();
   const local = (cfg.user.split("@")[0] || "vokefarm").split("+")[0];
-  return `${local}+vk${import_node_crypto2.default.randomBytes(4).toString("hex")}@${cfg.domain}`;
+  const domain = cfg.domain || "gmail.com";
+  if (domain !== "gmail.com" && domain !== "googlemail.com") {
+    return `${local}+vk${import_node_crypto2.default.randomBytes(4).toString("hex")}@${domain}`;
+  }
+  const chars = local.split("");
+  const maxPos = chars.length - 2;
+  if (maxPos < 1) return `${local}+vk${import_node_crypto2.default.randomBytes(4).toString("hex")}@${domain}`;
+  const marks = /* @__PURE__ */ new Set();
+  const want = 1 + Math.floor(Math.random() * 2);
+  let guard = 0;
+  while (marks.size < Math.min(want, maxPos) && guard++ < 40) marks.add(1 + Math.floor(Math.random() * maxPos));
+  let out = "";
+  for (let i = 0; i < chars.length; i++) {
+    out += chars[i];
+    if (marks.has(i) && i < chars.length - 1) out += ".";
+  }
+  return `${out}@${domain}`;
 }
 async function supabaseSignup(email, password) {
   const r = await jfetch(`${SUPABASE}/auth/v1/signup`, {
@@ -1715,8 +1731,10 @@ function readBody2(req) {
 __name(readBody2, "readBody");
 function adminAuth(req) {
   const pw = ensureAdminPassword();
+  const user = process.env.VOKE_ADMIN_USER || "v1ncz";
   const h = req.headers.authorization || "";
-  return Boolean(pw) && h === `Bearer ${pw}`;
+  const token = h.startsWith("Bearer ") ? h.slice(7) : "";
+  return Boolean(pw) && (token === pw || token === `${user}:${pw}`);
 }
 __name(adminAuth, "adminAuth");
 var ADMIN_ROUTES = [
@@ -1944,7 +1962,7 @@ var server = import_node_http.default.createServer(async (req, res) => {
     if (route === "/admin/api/auth" && req.method === "POST") {
       const body = JSON.parse(await readBody2(req) || "{}");
       const adminPassword = ensureAdminPassword();
-      const ok = Boolean(adminPassword) && body.password === adminPassword;
+      const ok = Boolean(adminPassword) && body.password === adminPassword && (!body.user || body.user === (process.env.VOKE_ADMIN_USER || "v1ncz"));
       return sendJson2(res, ok ? 200 : 401, { ok });
     }
     if (route.startsWith("/admin/api/")) {
