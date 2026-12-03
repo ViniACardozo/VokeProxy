@@ -151,10 +151,13 @@ async function cfSolve() {
   const baseArgs = (sparticuz.args || []).filter((a) => !a.startsWith("--headless"));
   const browser = await pw.launch({
     executablePath,
-    headless: true,
-    args: [...baseArgs, "--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"]
+    headless: false,
+    args: ["--headless=new", ...baseArgs, "--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu", "--disable-blink-features=AutomationControlled"]
   });
   const context = await browser.newContext({ userAgent: CF_UA, viewport: { width: 1280, height: 800 }, locale: "pt-BR" });
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, "webdriver", { get: () => false });
+  });
   cfState.browser = browser;
   cfState.context = context;
   const page = await context.newPage();
