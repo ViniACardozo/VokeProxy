@@ -458,7 +458,9 @@ async function gmailWaitConfirmLink(alias, tries = 30, pause = 3e3) {
       const search = await session.command(`UID SEARCH TO ${imapQuote(alias)}`);
       const hit = search.raw.toString("latin1").match(/\* SEARCH([^\r\n]*)/i);
       const uids = hit ? hit[1].trim().split(/\s+/).filter(Boolean) : [];
-      for (const uid of uids) {
+      const recent = uids.slice(-5);
+      for (let ui = recent.length - 1; ui >= 0; ui--) {
+        const uid = recent[ui];
         const fetched = await session.command(`UID FETCH ${uid} (BODY.PEEK[])`);
         for (const literal of fetched.literals) {
           const link = imapSignupLink(literal);
@@ -509,7 +511,10 @@ async function supabaseLogin(email, password) {
     headers: H({ apikey: SUPA_KEY, "Content-Type": "application/json" }),
     body: JSON.stringify({ email, password })
   });
-  if (r.status !== 200 || !r.body.access_token) throw new Error(`login ${r.status}`);
+  if (r.status !== 200 || !r.body.access_token) {
+    const d = typeof r.body === "string" ? r.body.slice(0, 160) : JSON.stringify(r.body).slice(0, 160);
+    throw new Error(`login ${r.status}: ${d}`);
+  }
   return r.body.access_token;
 }
 async function claimTestKey(sbToken, email) {
