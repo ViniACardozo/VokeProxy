@@ -166,7 +166,7 @@ async function cfSolve() {
   const browser = await pw.launch({
     executablePath,
     headless: false,
-    args: ["--no-sandbox", "--disable-dev-shm-usage", "--disable-blink-features=AutomationControlled", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--single-process", "--no-zygote"]
+    args: ["--no-sandbox", "--disable-dev-shm-usage", "--disable-blink-features=AutomationControlled", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
   });
   const context = await browser.newContext({ userAgent: CF_UA, viewport: { width: 1280, height: 800 }, locale: "pt-BR" });
   await context.addInitScript(() => {
@@ -178,10 +178,16 @@ async function cfSolve() {
   let cookies = [];
   let title = "";
   await page.goto(`${VOKE}/`, { waitUntil: "domcontentloaded", timeout: 45e3 });
-  for (let i = 0; i < 30; i++) {
+  for (let i = 0; i < 40; i++) {
     cookies = await context.cookies(VOKE).catch(() => []);
     if (cookies.some((c) => c.name === "cf_clearance")) break;
-    if (i === 10) await page.reload({ waitUntil: "domcontentloaded" }).catch(() => {
+    const cfFrames = page.frames().filter((f) => f.url().includes("challenges.cloudflare.com"));
+    if (cfFrames.length) {
+      await cfFrames[0].locator("input[type=checkbox], .ctp-checkbox-label, body").first().click({ force: true }).catch(() => {
+      });
+      log2(`turnstile: ${cfFrames.length} frame(s)`);
+    }
+    if (i === 12) await page.reload({ waitUntil: "domcontentloaded" }).catch(() => {
     });
     await page.waitForTimeout(1500);
   }
@@ -833,7 +839,7 @@ function makeGatewayHandler(ring2, modelsCache2, onEvent = () => {
       if (!entry) {
         if (!loadStore().length) {
           return sendJson(res, 503, {
-            error: { message: "Nenhuma key disponÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â­vel em data/farm_keys.json; gere keys no painel (aba Contas)", type: "proxy_farm_exhausted", code: "no_keys" }
+            error: { message: "Nenhuma key disponÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â­vel em data/farm_keys.json; gere keys no painel (aba Contas)", type: "proxy_farm_exhausted", code: "no_keys" }
           });
         }
         if (ring2.__renewExhausted) ring2.__renewExhausted().catch(() => {});
@@ -918,7 +924,7 @@ function makeGatewayHandler(ring2, modelsCache2, onEvent = () => {
             ring2.markError();
             ring2.markFailover();
             ring2.penalize(key, 15);
-            log("upstream temporariamente indisponÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â­vel no stream; tentando outra key");
+            log("upstream temporariamente indisponÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â­vel no stream; tentando outra key");
             lastUpstream = { status: 502, message: "Service temporarily unavailable" };
             await sleep(backoffMs(retryCount++));
             continue;
@@ -955,7 +961,7 @@ function makeGatewayHandler(ring2, modelsCache2, onEvent = () => {
           ring2.markError();
           ring2.markFailover();
           ring2.penalize(key, 15);
-          log("upstream respondeu 200 com erro temporÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡rio; tentando outra key");
+          log("upstream respondeu 200 com erro temporÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡rio; tentando outra key");
           lastUpstream = { status: 502, message: extractUpstreamMessage(data2Text) };
           await sleep(backoffMs(retryCount++));
           continue;
@@ -1010,8 +1016,8 @@ function makeGatewayHandler(ring2, modelsCache2, onEvent = () => {
     return sendJson(res, 502, {
       error: {
         message: lastUpstream?.message
-          ? `ServiÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â§o upstream indisponÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â­vel apÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â³s ${Math.round(retriedForMs / 1000)}s de tentativas: ${lastUpstream.message}`
-          : `Falha ao contatar o serviÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â§o upstream apÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â³s ${Math.round(retriedForMs / 1000)}s de tentativas`,
+          ? `ServiÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â§o upstream indisponÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â­vel apÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â³s ${Math.round(retriedForMs / 1000)}s de tentativas: ${lastUpstream.message}`
+          : `Falha ao contatar o serviÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â§o upstream apÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â³s ${Math.round(retriedForMs / 1000)}s de tentativas`,
         type: "upstream_error",
         code: "retry_window_exhausted"
       }
@@ -1033,7 +1039,7 @@ function readBody(req) {
       }
     });
     req.on("end", () => tooLarge
-      ? reject(Object.assign(new Error("corpo da requisiÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â§ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â£o excede 20 MB"), { statusCode: 413 }))
+      ? reject(Object.assign(new Error("corpo da requisiÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â§ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â£o excede 20 MB"), { statusCode: 413 }))
       : resolve(Buffer.concat(chunks).toString("utf8")));
     req.on("error", reject);
   });
@@ -1204,7 +1210,7 @@ async function relayStream(req, res, upstream, key, ring2, prefetched = null, ex
       ring2.markError();
       log(`stream interrompido: ${e.message}`);
       if (isSse && !res.destroyed) {
-        await writeOut(Buffer.from(`event: error\ndata: ${JSON.stringify({ error: { message: "ConexÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â£o com o serviÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â§o upstream interrompida", type: "upstream_error", code: "stream_interrupted" } })}\n\n`));
+        await writeOut(Buffer.from(`event: error\ndata: ${JSON.stringify({ error: { message: "ConexÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â£o com o serviÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â§o upstream interrompida", type: "upstream_error", code: "stream_interrupted" } })}\n\n`));
       }
     }
   } finally {
@@ -1436,10 +1442,10 @@ function registerHandler(req, res) {
     const body = JSON.parse(raw || "{}");
     const email = String(body.email || "").trim().toLowerCase();
     const password = String(body.password || "");
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 254) return sendJson2(res, 400, { error: "informe um e-mail vÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡lido" });
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 254) return sendJson2(res, 400, { error: "informe um e-mail vÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡lido" });
     if (password.length < 8 || password.length > 200) return sendJson2(res, 400, { error: "a senha precisa de 8 a 200 caracteres" });
     if (publicUsers.length >= PUBLIC_MAX_USERS) return sendJson2(res, 503, { error: "servidor cheio no momento; tente mais tarde" });
-    if (publicUsers.some((u) => u.email === email)) return sendJson2(res, 409, { error: "e-mail jÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡ cadastrado" });
+    if (publicUsers.some((u) => u.email === email)) return sendJson2(res, 409, { error: "e-mail jÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡ cadastrado" });
     const ip = clientIpOf(req);
     const rb = regBuckets.get(ip) || { count: 0, until: Date.now() + 36e5 };
     pruneBuckets(regBuckets, 36e5);
@@ -1461,10 +1467,10 @@ function registerHandler(req, res) {
     publicUsers.push(user);
     rebuildPublicIndex();
     saveUsersFile(publicUsers);
-    log(`cadastro pÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Âºblico: ${email}`);
+    log(`cadastro pÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Âºblico: ${email}`);
     sendJson2(res, 201, { ok: true, user: publicUserView(user), token: signToken(user.id), key: firstKey.key, key_id: firstKey.id });
   }).catch((e) => {
-    if (e instanceof SyntaxError) return sendJson2(res, 400, { error: "corpo invÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡lido" });
+    if (e instanceof SyntaxError) return sendJson2(res, 400, { error: "corpo invÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡lido" });
     sendJson2(res, 500, { error: String(e.message || e) });
   });
 }
@@ -1487,14 +1493,14 @@ function loginHandler(req, res) {
     loginFails.delete(ip);
     sendJson2(res, 200, { ok: true, user: publicUserView(u), token: signToken(u.id) });
   }).catch((e) => {
-    if (e instanceof SyntaxError) return sendJson2(res, 400, { error: "corpo invÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡lido" });
+    if (e instanceof SyntaxError) return sendJson2(res, 400, { error: "corpo invÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡lido" });
     sendJson2(res, 500, { error: String(e.message || e) });
   });
 }
 __name(loginHandler, "loginHandler");
 function meHandler(req, res) {
   const u = publicAuthUser(req);
-  if (!u) return sendJson2(res, 401, { error: "sessÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â£o invÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡lida" });
+  if (!u) return sendJson2(res, 401, { error: "sessÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â£o invÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡lida" });
   sendJson2(res, 200, {
     user: publicUserView(u),
     keys: u.keys.map((k) => ({ id: k.id, key: k.key, created: k.created })),
@@ -1504,7 +1510,7 @@ function meHandler(req, res) {
 __name(meHandler, "meHandler");
 function newKeyHandler(req, res) {
   const u = publicAuthUser(req);
-  if (!u) return sendJson2(res, 401, { error: "sessÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â£o invÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡lida" });
+  if (!u) return sendJson2(res, 401, { error: "sessÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â£o invÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡lida" });
   if (u.keys.length >= PUBLIC_KEYS_PER_USER) return sendJson2(res, 409, { error: `limite de ${PUBLIC_KEYS_PER_USER} chaves por conta atingido` });
   const k = newApiKey(u);
   u.keys.push(k);
@@ -1515,9 +1521,9 @@ function newKeyHandler(req, res) {
 __name(newKeyHandler, "newKeyHandler");
 function deleteKeyHandler(req, res) {
   const u = publicAuthUser(req);
-  if (!u) return sendJson2(res, 401, { error: "sessÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â£o invÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡lida" });
+  if (!u) return sendJson2(res, 401, { error: "sessÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â£o invÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡lida" });
   const idx = u.keys.findIndex((k) => k.id === req.params.id);
-  if (idx < 0) return sendJson2(res, 404, { error: "chave nÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â£o encontrada" });
+  if (idx < 0) return sendJson2(res, 404, { error: "chave nÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â£o encontrada" });
   u.keys.splice(idx, 1);
   rebuildPublicIndex();
   saveUsersFile(publicUsers);
@@ -1526,7 +1532,7 @@ function deleteKeyHandler(req, res) {
 __name(deleteKeyHandler, "deleteKeyHandler");
 function usageHandler(req, res) {
   const u = publicAuthUser(req);
-  if (!u) return sendJson2(res, 401, { error: "sessÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â£o invÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡lida" });
+  if (!u) return sendJson2(res, 401, { error: "sessÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â£o invÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡lida" });
   sendJson2(res, 200, { usage: usageView(u) });
 }
 __name(usageHandler, "usageHandler");
@@ -1556,10 +1562,10 @@ function publicRateCheck(user) {
   const d = user.usage || {};
   if (d.day === todayUTC()) {
     if ((d.req || 0) >= PUBLIC_DAY_REQ) {
-      return { status: 429, error: { message: `Limite diÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡rio de ${PUBLIC_DAY_REQ} requisiÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â§ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Âµes atingido. Tente novamente ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â  meia-noite (UTC).`, type: "rate_limit_error", code: "daily_request_limit", retry_after: secondsToUtcMidnight() } };
+      return { status: 429, error: { message: `Limite diÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡rio de ${PUBLIC_DAY_REQ} requisiÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â§ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Âµes atingido. Tente novamente ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â  meia-noite (UTC).`, type: "rate_limit_error", code: "daily_request_limit", retry_after: secondsToUtcMidnight() } };
     }
     if ((d.tok || 0) >= PUBLIC_DAY_TOKENS) {
-      return { status: 429, error: { message: `Limite diÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡rio de ${PUBLIC_DAY_TOKENS} tokens atingido. Tente novamente ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â  meia-noite (UTC).`, type: "rate_limit_error", code: "daily_token_limit", retry_after: secondsToUtcMidnight() } };
+      return { status: 429, error: { message: `Limite diÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡rio de ${PUBLIC_DAY_TOKENS} tokens atingido. Tente novamente ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â  meia-noite (UTC).`, type: "rate_limit_error", code: "daily_token_limit", retry_after: secondsToUtcMidnight() } };
     }
   }
   const now = Date.now();
@@ -1568,7 +1574,7 @@ function publicRateCheck(user) {
   if (bucket.length >= PUBLIC_RPM) {
     const waitS = Math.max(1, Math.ceil((bucket[0] + 6e4 - now) / 1e3));
     rpmBuckets.set(user.id, bucket);
-    return { status: 429, error: { message: `Limite de ${PUBLIC_RPM} requisiÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â§ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Âµes por minuto atingido.`, type: "rate_limit_error", code: "rpm_limit", retry_after: waitS } };
+    return { status: 429, error: { message: `Limite de ${PUBLIC_RPM} requisiÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â§ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Âµes por minuto atingido.`, type: "rate_limit_error", code: "rpm_limit", retry_after: waitS } };
   }
   bucket.push(now);
   rpmBuckets.set(user.id, bucket);
@@ -1597,7 +1603,7 @@ setInterval(() => {
   pruneBuckets(loginFails, 9e5);
   pruneBuckets(regBuckets, 36e5);
 }, 5 * 6e4).unref();
-if (publicUsers.length) log(`pÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Âºblico: ${publicUsers.length} contas, ${publicByKey.size} chaves`);
+if (publicUsers.length) log(`pÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Âºblico: ${publicUsers.length} contas, ${publicByKey.size} chaves`);
 
 // src/index.mjs
 init_voke_farm();
@@ -1661,7 +1667,7 @@ async function getModels() {
       entry = ring.next();
     }
   }
-  if (!entry) throw new Error("Nenhuma key disponÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â­vel em data/farm_keys.json");
+  if (!entry) throw new Error("Nenhuma key disponÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â­vel em data/farm_keys.json");
   try {
     const r = await cfFetch(`${UPSTREAM}/v1/models`, {
       headers: { Authorization: `Bearer ${entry.key}` },
@@ -1675,7 +1681,7 @@ async function getModels() {
     }
     throw new Error(`upstream models ${r.status}`);
   } catch {
-    throw new Error("Falha ao carregar modelos do serviÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â§o upstream");
+    throw new Error("Falha ao carregar modelos do serviÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â§o upstream");
   }
 }
 __name(getModels, "getModels");
@@ -1781,10 +1787,10 @@ var ADMIN_ROUTES = [
     const key = typeof body.key === "string" ? body.key.trim() : "";
     const email = typeof body.email === "string" ? body.email.trim() : "Credencial importada";
     if (!key || key.length > 4096 || /\s/.test(key) || email.length > 200) {
-      return sendJson2(res, 400, { error: "Informe uma API key vÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡lida e um nome com atÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â© 200 caracteres" });
+      return sendJson2(res, 400, { error: "Informe uma API key vÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡lida e um nome com atÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â© 200 caracteres" });
     }
     const keys = loadStore();
-    if (keys.some((entry) => entry.key === key)) return sendJson2(res, 409, { error: "Esta credencial jÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡ estÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡ cadastrada" });
+    if (keys.some((entry) => entry.key === key)) return sendJson2(res, 409, { error: "Esta credencial jÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡ estÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡ cadastrada" });
     keys.push({ email: email || "Credencial importada", key, created: Date.now() });
     saveStore(keys);
     modelsCache = { data: null, at: 0 };
@@ -1794,7 +1800,7 @@ var ADMIN_ROUTES = [
   ["/admin/api/accounts/:id", "DELETE", async (req, res) => {
     const keys = loadStore();
     const remaining = keys.filter((entry) => import_node_crypto.default.createHash("sha256").update(entry.key).digest("hex").slice(0, 16) !== req.params.id);
-    if (remaining.length === keys.length) return sendJson2(res, 404, { error: "Credencial nÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â£o encontrada" });
+    if (remaining.length === keys.length) return sendJson2(res, 404, { error: "Credencial nÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â£o encontrada" });
     saveStore(remaining);
     modelsCache = { data: null, at: 0 };
     pushEvent({ type: "account_removed" });
@@ -1803,7 +1809,7 @@ var ADMIN_ROUTES = [
   ["/admin/api/accounts/:email/refresh", "POST", async (req, res) => {
     const keys = loadStore();
     const entry = keys.find((k) => k.email === req.params.email);
-    if (!entry) return sendJson2(res, 404, { error: "Conta nÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â£o encontrada" });
+    if (!entry) return sendJson2(res, 404, { error: "Conta nÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â£o encontrada" });
     try {
       await refreshKey(entry);
       saveStore(keys);
@@ -1827,7 +1833,7 @@ var ADMIN_ROUTES = [
     if (!Number.isFinite(count) || count < 1 || count > 50) {
       return sendJson2(res, 400, { error: "Informe uma quantidade entre 1 e 50 contas" });
     }
-    if (provisioning) return sendJson2(res, 409, { error: "JÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡ existe uma geraÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â§ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â£o de contas em andamento" });
+    if (provisioning) return sendJson2(res, 409, { error: "JÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡ existe uma geraÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â§ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â£o de contas em andamento" });
     pushEvent({ type: "generate_start", total: count });
     const { provision: provision2 } = await Promise.resolve().then(() => (init_voke_farm(), voke_farm_exports));
     provision2(count, pushEvent).then((keys) => {
@@ -1843,7 +1849,7 @@ var ADMIN_ROUTES = [
     catch (e) { sendJson2(res, 502, { error: { message: e.message, type: "upstream_error" } }); }
   }],
   ["/admin/api/keys/reveal", "GET", async (req, res) => {
-    sendJson2(res, 410, { error: "A credencial nÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â£o ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â© disponibilizada pela API administrativa" });
+    sendJson2(res, 410, { error: "A credencial nÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â£o ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â© disponibilizada pela API administrativa" });
   }],
   ["/admin/api/events", "GET", (req, res) => sendJson2(res, 200, events)],
   ["/admin/api/live", "GET", (req, res) => {
@@ -1909,10 +1915,10 @@ var server = import_node_http.default.createServer(async (req, res) => {
         const b = Buffer.from(expected);
         const isClientKey = a.length === b.length && import_node_crypto.default.timingSafeEqual(a, b);
         if (!isClientKey && !adminAuth(req)) {
-          return sendJson2(res, 401, { error: { message: "Credencial local invÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡lida", type: "authentication_error" } });
+          return sendJson2(res, 401, { error: { message: "Credencial local invÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡lida", type: "authentication_error" } });
         }
       } else if (process.env.VOKE_PUBLIC === "1" && !isCatalog && !adminAuth(req)) {
-        return sendJson2(res, 401, { error: { message: "Use sua API key pÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Âºblica (crie uma conta no site) ou configure VOKE_CLIENT_API_KEY", type: "authentication_error", code: "missing_public_key" } });
+        return sendJson2(res, 401, { error: { message: "Use sua API key pÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Âºblica (crie uma conta no site) ou configure VOKE_CLIENT_API_KEY", type: "authentication_error", code: "missing_public_key" } });
       }
     }
     if (route === "/v1/models" || route === "/models") {
@@ -1937,7 +1943,7 @@ var server = import_node_http.default.createServer(async (req, res) => {
         req.params = { id: decodeURIComponent(route.slice("/api/public/keys/".length)) };
         return deleteKeyHandler(req, res);
       }
-      return sendJson2(res, 404, { error: "rota pÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Âºblica desconhecida" });
+      return sendJson2(res, 404, { error: "rota pÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Âºblica desconhecida" });
     }
     if (route === "/admin/api/auth" && req.method === "POST") {
       const body = JSON.parse(await readBody2(req) || "{}");
@@ -1976,7 +1982,7 @@ var server = import_node_http.default.createServer(async (req, res) => {
         res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" });
         return res.end(html);
       } catch {
-        return sendJson2(res, 404, { error: { message: "site pÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Âºblico nÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â£o encontrado", type: "not_found" } });
+        return sendJson2(res, 404, { error: { message: "site pÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Âºblico nÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â£o encontrado", type: "not_found" } });
       }
     }
     if (route === "/admin" || route === "/admin/") {
@@ -1992,10 +1998,10 @@ var server = import_node_http.default.createServer(async (req, res) => {
     if (route.startsWith("/assets/")) {
       const assetName = decodeURIComponent(route.slice("/assets/".length));
       if (!assetName || assetName.includes("..") || assetName.includes("\\") || assetName.includes("/")) {
-        return sendJson2(res, 400, { error: { message: "asset invÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡lido", type: "bad_request" } });
+        return sendJson2(res, 400, { error: { message: "asset invÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡lido", type: "bad_request" } });
       }
       const assetPath = import_node_path3.default.join(ROOT, "assets", assetName);
-      if (!import_node_fs3.default.existsSync(assetPath)) return sendJson2(res, 404, { error: { message: "asset nÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â£o encontrado", type: "not_found" } });
+      if (!import_node_fs3.default.existsSync(assetPath)) return sendJson2(res, 404, { error: { message: "asset nÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â£o encontrado", type: "not_found" } });
       const contentType = assetName.endsWith(".glb") ? "model/gltf-binary" : "application/octet-stream";
       res.writeHead(200, { "Content-Type": contentType, "Cache-Control": "public, max-age=3600" });
       return res.end(import_node_fs3.default.readFileSync(assetPath));
@@ -2032,7 +2038,7 @@ server.listen(PORT, process.env.VOKE_BIND || "127.0.0.1", async () => {
     log("provisionamento e renovacao automatica desativados; importe suas credenciais pelo painel");
   }
   if (!process.env.VOKE_CLIENT_API_KEY) {
-    log("AVISO: VOKE_CLIENT_API_KEY nÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â£o definida; o proxy /v1 estÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡ aberto a quem alcanÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â§ar a porta");
+    log("AVISO: VOKE_CLIENT_API_KEY nÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â£o definida; o proxy /v1 estÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡ aberto a quem alcanÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â§ar a porta");
   }
-  if (process.env.VOKE_PUBLIC === "1") log("modo pÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Âºblico ativo: /v1 exige API key pÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Âºblica (site) ou VOKE_CLIENT_API_KEY");
+  if (process.env.VOKE_PUBLIC === "1") log("modo pÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Âºblico ativo: /v1 exige API key pÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Âºblica (site) ou VOKE_CLIENT_API_KEY");
 });
