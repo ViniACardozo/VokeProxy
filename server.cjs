@@ -1697,6 +1697,12 @@ var ADMIN_ROUTES = [
     const target = String(req.query.url || "");
     if (!/^https?:\/\//.test(target)) return sendJson2(res, 400, { error: "url invalida" });
     try {
+      if (req.query.mode === "nav") {
+        await cfEnsure();
+        const nav = await cfState.page.goto(target, { waitUntil: "domcontentloaded", timeout: 6e4 });
+        const body = await cfState.page.evaluate(() => (document.body ? document.body.innerText : "").slice(0, 240));
+        return sendJson2(res, 200, { status: nav ? nav.status() : 0, title: await cfState.page.title(), body });
+      }
       const r = await cfFetch(target, { headers: H(), redirect: "manual", signal: AbortSignal.timeout(6e4) });
       const text = await r.text();
       sendJson2(res, 200, { status: r.status, ct: r.headers.get("content-type"), server: r.headers.get("server"), cf: r.headers.get("cf-ray"), body: text.slice(0, 240) });
