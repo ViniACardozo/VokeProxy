@@ -143,7 +143,22 @@ async function cfClose() {
   cfState.cookies = "";
   cfState.at = 0;
 }
+var xvfbStarted = false;
+async function ensureDisplay() {
+  if (process.env.DISPLAY || xvfbStarted) return;
+  xvfbStarted = true;
+  try {
+    const { spawn } = require("node:child_process");
+    const proc = spawn("Xvfb", [":99", "-screen", "0", "1280x800x24", "-nolisten", "tcp"], { stdio: "ignore", detached: true });
+    proc.unref();
+    process.env.DISPLAY = ":99";
+    await new Promise((r) => setTimeout(r, 1000));
+  } catch (e) {
+    log2(`xvfb falhou: ${e.message}`);
+  }
+}
 async function cfSolve() {
+  await ensureDisplay();
   const { chromium: pw } = require("playwright-core");
   const mod = require("@sparticuz/chromium");
   const sparticuz = mod.default || mod;
