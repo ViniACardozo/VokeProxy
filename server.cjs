@@ -148,11 +148,10 @@ async function cfSolve() {
   const mod = require("@sparticuz/chromium");
   const sparticuz = mod.default || mod;
   const executablePath = await sparticuz.executablePath();
-  const baseArgs = (sparticuz.args || []).filter((a) => !a.startsWith("--headless"));
   const browser = await pw.launch({
     executablePath,
     headless: false,
-    args: ["--headless=new", ...baseArgs, "--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu", "--disable-blink-features=AutomationControlled"]
+    args: ["--headless=new", "--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu", "--disable-blink-features=AutomationControlled"]
   });
   const context = await browser.newContext({ userAgent: CF_UA, viewport: { width: 1280, height: 800 }, locale: "pt-BR" });
   await context.addInitScript(() => {
@@ -171,11 +170,19 @@ async function cfSolve() {
     });
     await page.waitForTimeout(1500);
   }
+  await page.waitForTimeout(4e3);
   title = await page.title().catch(() => "");
+  const probeStatus = await page.evaluate(async () => {
+    try {
+      return (await fetch("/api/v1/models", { credentials: "include" })).status;
+    } catch {
+      return 0;
+    }
+  }).catch(() => -1);
   cfState.page = page;
   cfState.cookies = cookies.map((c) => `${c.name}=${c.value}`).join("; ");
   cfState.at = Date.now();
-  log2(`cloudflare: title="${title}" cookies=${cookies.length} clearance=${cookies.some((c) => c.name === "cf_clearance")}`);
+  log2(`cloudflare: title="${title}" probe=${probeStatus} cookies=${cookies.length} clearance=${cookies.some((c) => c.name === "cf_clearance")}`);
 }
 async function cfEnsure() {
   if (cfState.page && !cfState.page.isClosed() && cfState.cookies && Date.now() - cfState.at < 12 * 60 * 1e3) return;
