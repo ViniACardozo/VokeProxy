@@ -148,10 +148,11 @@ async function cfSolve() {
   const mod = require("@sparticuz/chromium");
   const sparticuz = mod.default || mod;
   const executablePath = await sparticuz.executablePath();
+  const baseArgs = (sparticuz.args || []).filter((a) => !a.startsWith("--headless"));
   const browser = await pw.launch({
     executablePath,
-    headless: sparticuz.headless ?? true,
-    args: [...(sparticuz.args || []), "--no-sandbox", "--disable-dev-shm-usage", "--single-process"]
+    headless: true,
+    args: [...baseArgs, "--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"]
   });
   const context = await browser.newContext({ userAgent: CF_UA, viewport: { width: 1280, height: 800 }, locale: "pt-BR" });
   cfState.browser = browser;
