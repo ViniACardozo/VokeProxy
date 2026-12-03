@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="VokeProxy — API compatível com OpenAI, grátis. Crie sua conta, gere uma API key e use qualquer modelo via API.">
-<title>VokeProxy — API OpenAI grátis, sem cartão</title>
+<meta name="description" content="VokeProxy â€” API compatÃ­vel com OpenAI, grÃ¡tis. Crie sua conta, gere uma API key e use qualquer modelo via API.">
+<title>VokeProxy â€” API OpenAI grÃ¡tis, sem cartÃ£o</title>
 <link rel="icon" href="/admin/voke-logo.png" type="image/png">
 <style>
 :root{--bg:#18181b;--surface:#202023;--surface2:#29292e;--border:#303035;--text:#dfdfe5;--muted:#8b8b97;--accent:#b4a0ff;--accent2:#c8b0f3;--green:#79d4b0;--red:#f48a97;--yellow:#dfbf7b;--cyan:#a7bde9;--font:"Segoe UI",system-ui,sans-serif;--mono:Consolas,"Cascadia Code",monospace;color-scheme:dark}
@@ -57,7 +57,7 @@ td{padding:11px 12px;border-bottom:1px solid rgba(38,43,63,.5);font-family:var(-
 .hero p.lead{color:var(--muted);font-size:15px;line-height:1.7;margin:16px 0 26px}
 .hero-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
 .hero-actions .btn{padding:11px 22px;font-size:13.5px}
-.status-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:34px auto 0;max-width:640px}
+.status-cards{display:grid;grid-template-columns:1fr;gap:14px;margin:34px auto 0;max-width:220px}
 .status-cards .card{text-align:center;padding:14px}
 .status-cards .big{font-size:24px;font-weight:700;letter-spacing:-.02em}
 .status-cards .green{color:var(--green)}.status-cards .accent{color:var(--accent2)}
@@ -123,10 +123,10 @@ footer{border-top:1px solid var(--border);padding:18px 20px;text-align:center;co
   <div class="hwrap">
     <a class="brand" href="#/"><img src="/admin/voke-logo.png" alt="Voke"><span>VokeProxy</span></a>
     <div class="row" style="gap:10px">
-      <span class="pill" id="pill"><span class="dot"></span><span id="pill-text">verificando…</span></span>
+      <span class="pill" id="pill"><span class="dot"></span><span id="pill-text">verificandoâ€¦</span></span>
       <span id="nav-loggedout" class="row" style="gap:8px">
         <button class="btn" onclick="location.hash='#/login'">Entrar</button>
-        <button class="btn primary" onclick="location.hash='#/register'">Criar conta grátis</button>
+        <button class="btn primary" onclick="location.hash='#/register'">Criar conta grÃ¡tis</button>
       </span>
       <span id="nav-logged" class="hidden row" style="gap:8px">
         <span class="sub mono" id="who"></span>
@@ -141,29 +141,27 @@ footer{border-top:1px solid var(--border);padding:18px 20px;text-align:center;co
   <section id="view-landing" class="hidden">
     <div class="hero">
       <img class="logo" src="/admin/voke-logo.png" alt="Voke">
-      <h1>API compatível com OpenAI.<br><span>Grátis. Sem cartão.</span></h1>
-      <p class="lead">Crie sua conta em segundos, gere uma API key e chame qualquer modelo no seu código, no Cursor, no seu agente — exatamente como a API da OpenAI. O servidor roda 24/7 e renova as chaves de upstream automaticamente.</p>
+      <h1>API compatÃ­vel com OpenAI.<br><span>GrÃ¡tis. Sem cartÃ£o.</span></h1>
+      <p class="lead">Crie sua conta em segundos, gere uma API key e chame qualquer modelo no seu cÃ³digo, no Cursor, no seu agente â€” exatamente como a API da OpenAI. O servidor roda 24/7 e se mantÃ©m sozinho.</p>
       <div class="hero-actions">
-        <button class="btn primary" onclick="location.hash='#/register'">Criar conta grátis</button>
-        <button class="btn" onclick="location.hash='#/login'">Já tenho conta</button>
+        <button class="btn primary" onclick="location.hash='#/register'">Criar conta grÃ¡tis</button>
+        <button class="btn" onclick="location.hash='#/login'">JÃ¡ tenho conta</button>
       </div>
       <div class="status-cards">
-        <div class="card"><div class="sub" style="margin-bottom:4px">Chaves ativas</div><div class="big green" id="st-keys">—</div></div>
-        <div class="card"><div class="sub" style="margin-bottom:4px">Usuários</div><div class="big accent" id="st-users">—</div></div>
-        <div class="card"><div class="sub" style="margin-bottom:4px">Uptime</div><div class="big" id="st-uptime">—</div></div>
+        <div class="card"><div class="sub" style="margin-bottom:4px">Status</div><div class="big green" id="st-status">â€”</div></div>
       </div>
     </div>
     <div class="steps">
-      <div class="card"><div class="n">01</div><h3>Crie sua conta</h3><p>Só e-mail e senha. Sem cartão, sem cadastro no provedor, sem espera.</p></div>
-      <div class="card"><div class="n">02</div><h3>Copie sua API key</h3><p>Gerada na hora, no padrão <code>vk_live_…</code>. Gerencie até 5 chaves por conta.</p></div>
-      <div class="card"><div class="n">03</div><h3>Use onde quiser</h3><p>Aponte a base URL <code>/v1</code> para o Cursor, OpenAI SDK, LangChain, n8n ou o seu código.</p></div>
+      <div class="card"><div class="n">01</div><h3>Crie sua conta</h3><p>SÃ³ e-mail e senha. Sem cartÃ£o, sem cadastro no provedor, sem espera.</p></div>
+      <div class="card"><div class="n">02</div><h3>Copie sua API key</h3><p>Gerada na hora, no padrÃ£o <code>vk_live_â€¦</code>. Gerencie atÃ© 5 chaves por conta.</p></div>
+      <div class="card"><div class="n">03</div><h3>Use onde quiser</h3><p>Aponte a base URL <code>/v1</code> para o Cursor, OpenAI SDK, LangChain, n8n ou o seu cÃ³digo.</p></div>
     </div>
     <div class="card" style="margin-top:26px">
       <h3>Teste em 10 segundos</h3>
-      <div class="copy-wrap" style="margin-bottom:10px"><code id="landing-base">https://…/v1</code><button class="btn" onclick="copyText(document.getElementById('landing-base').textContent,this)">Copiar base URL</button></div>
+      <div class="copy-wrap" style="margin-bottom:10px"><code id="landing-base">https://â€¦/v1</code><button class="btn" onclick="copyText(document.getElementById('landing-base').textContent,this)">Copiar base URL</button></div>
       <pre class="block" id="landing-curl"></pre>
     </div>
-    <p class="fineprint">Plano gratuito: <span id="fine-limits">…</span> por dia. Os limites visíveis na sua conta.<br>Construído para rodar 24/7 — as chaves de upstream expiram a cada 3h e são renovadas automaticamente pelo servidor.</p>
+    <p class="fineprint">Plano gratuito: <span id="fine-limits">â€¦</span> por dia. Os limites visÃ­veis na sua conta.<br>ConstruÃ­do para rodar 24/7 â€” as chaves expiram a cada 3h e sÃ£o renovadas automaticamente pelo servidor.</p>
   </section>
 
   <!-- AUTH -->
@@ -184,16 +182,16 @@ footer{border-top:1px solid var(--border);padding:18px 20px;text-align:center;co
         <p class="err" id="login-err"></p>
       </div>
       <div class="card auth-card hidden" id="auth-register">
-        <h2>Criar conta grátis</h2>
-        <span class="sub">Sua API key é gerada na hora.</span>
+        <h2>Criar conta grÃ¡tis</h2>
+        <span class="sub">Sua API key Ã© gerada na hora.</span>
         <form onsubmit="event.preventDefault();doRegister()">
           <div><label for="rg-email">E-mail</label><input type="email" id="rg-email" autocomplete="email" required></div>
-          <div><label for="rg-pass">Senha <span style="float:none;color:var(--muted);font-size:11px">(mínimo 8 caracteres)</span></label><input type="password" id="rg-pass" minlength="8" autocomplete="new-password" required></div>
+          <div><label for="rg-pass">Senha <span style="float:none;color:var(--muted);font-size:11px">(mÃ­nimo 8 caracteres)</span></label><input type="password" id="rg-pass" minlength="8" autocomplete="new-password" required></div>
           <button class="btn primary" type="submit">Criar conta</button>
         </form>
         <p class="err" id="register-err"></p>
         <div class="key-banner hidden" id="new-key-banner">
-          <h3>Conta criada — sua API key:</h3>
+          <h3>Conta criada â€” sua API key:</h3>
           <div class="copy-wrap"><code id="new-key-value"></code><button class="btn primary" onclick="copyText(document.getElementById('new-key-value').textContent,this)">Copiar</button></div>
           <p class="sub" style="margin-top:8px">Guarde-a bem: ela autentica todas as suas chamadas na <code id="new-key-base"></code>.</p>
           <div class="row" style="margin-top:12px"><button class="btn primary" onclick="enterDash()">Ir para o painel</button></div>
@@ -205,14 +203,14 @@ footer{border-top:1px solid var(--border);padding:18px 20px;text-align:center;co
   <!-- DASH: CHAVES -->
   <section id="view-keys" class="hidden">
     <div class="dash-head">
-      <div><h1>Suas API keys</h1><span class="sub">Chave no padrão <code>vk_live_…</code> — use no campo <code>api_key</code> de qualquer cliente OpenAI.</span></div>
+      <div><h1>Suas API keys</h1><span class="sub">Chave no padrÃ£o <code>vk_live_â€¦</code> â€” use no campo <code>api_key</code> de qualquer cliente OpenAI.</span></div>
       <button class="btn primary" id="new-key-btn" onclick="createKey()">Nova chave</button>
     </div>
     <div class="card" style="padding:0;overflow:auto">
       <table><thead><tr><th>Chave</th><th>Criada</th><th></th></tr></thead><tbody id="keys-table"></tbody></table>
     </div>
     <div class="key-banner hidden" id="created-key-box" style="margin-top:14px">
-      <h3>Nova chave criada — copie agora:</h3>
+      <h3>Nova chave criada â€” copie agora:</h3>
       <div class="copy-wrap"><code id="created-key-value"></code><button class="btn primary" onclick="copyText(document.getElementById('created-key-value').textContent,this)">Copiar</button></div>
       <button class="btn" style="margin-top:10px" onclick="document.getElementById('created-key-box').classList.add('hidden')">Fechar</button>
     </div>
@@ -224,8 +222,8 @@ footer{border-top:1px solid var(--border);padding:18px 20px;text-align:center;co
       <div class="cfg">
         <div class="card"><label>Modelo</label><select id="pg-model" aria-label="Modelo"></select></div>
         <div class="card"><label>Temperature <span id="temp-v">0.7</span></label><input type="range" id="pg-temp" min="0" max="2" step="0.1" value="0.7" style="width:100%" oninput="document.getElementById('temp-v').textContent=this.value"></div>
-        <div class="card"><label>Max tokens <span style="text-transform:none;letter-spacing:0">(resposta + raciocínio)</span></label><input type="number" id="pg-max" value="8192" min="1024" max="128000"></div>
-        <div class="card"><label for="pg-sys">System prompt</label><textarea id="pg-sys" style="min-height:70px" placeholder="Você é um assistente..."></textarea></div>
+        <div class="card"><label>Max tokens <span style="text-transform:none;letter-spacing:0">(resposta + raciocÃ­nio)</span></label><input type="number" id="pg-max" value="8192" min="1024" max="128000"></div>
+        <div class="card"><label for="pg-sys">System prompt</label><textarea id="pg-sys" style="min-height:70px" placeholder="VocÃª Ã© um assistente..."></textarea></div>
         <div class="card"><label>Streaming</label><div class="row"><input type="checkbox" id="pg-stream" checked style="width:auto"> <span class="sub">SSE, token a token</span></div></div>
         <div class="card"><label for="pg-key">Chave usada</label><select id="pg-key" aria-label="Chave usada no playground"></select></div>
       </div>
@@ -243,12 +241,12 @@ footer{border-top:1px solid var(--border);padding:18px 20px;text-align:center;co
         </div>
       </div>
     </div>
-    <p class="sub" id="chat-status" style="margin-top:8px">Escolha um modelo para começar</p>
+    <p class="sub" id="chat-status" style="margin-top:8px">Escolha um modelo para comeÃ§ar</p>
   </section>
 
-  <!-- DASH: INTEGRAÇÃO -->
+  <!-- DASH: INTEGRAÃ‡ÃƒO -->
   <section id="view-integration" class="hidden">
-    <div class="dash-head"><div><h1>Integração</h1><span class="sub">Sua key + esta base URL. Funciona em qualquer cliente compatível com OpenAI.</span></div></div>
+    <div class="dash-head"><div><h1>IntegraÃ§Ã£o</h1><span class="sub">Sua key + esta base URL. Funciona em qualquer cliente compatÃ­vel com OpenAI.</span></div></div>
     <div class="card" style="margin-bottom:16px">
       <h3>Base URL</h3>
       <div class="copy-wrap"><code id="int-base"></code><button class="btn" onclick="copyText(document.getElementById('int-base').textContent,this)">Copiar</button></div>
@@ -264,17 +262,17 @@ footer{border-top:1px solid var(--border);padding:18px 20px;text-align:center;co
 
   <!-- DASH: USO -->
   <section id="view-usage" class="hidden">
-    <div class="dash-head"><div><h1>Uso do dia</h1><span class="sub">Contadores reiniciam à meia-noite (UTC).</span></div><button class="btn" onclick="loadUsage()">Atualizar</button></div>
+    <div class="dash-head"><div><h1>Uso do dia</h1><span class="sub">Contadores reiniciam Ã  meia-noite (UTC).</span></div><button class="btn" onclick="loadUsage()">Atualizar</button></div>
     <div class="grid2">
-      <div class="card"><h3>Requisições hoje</h3><div class="usage-num" id="u-req">—</div><div class="usage-bar"><div id="u-req-bar" style="width:0%"></div></div><p class="sub" id="u-req-sub"></p></div>
-      <div class="card"><h3>Tokens hoje</h3><div class="usage-num" id="u-tok">—</div><div class="usage-bar"><div id="u-tok-bar" style="width:0%"></div></div><p class="sub" id="u-tok-sub"></p></div>
-      <div class="card"><h3>Total de requisições</h3><div class="usage-num" id="u-total">—</div></div>
+      <div class="card"><h3>RequisiÃ§Ãµes hoje</h3><div class="usage-num" id="u-req">â€”</div><div class="usage-bar"><div id="u-req-bar" style="width:0%"></div></div><p class="sub" id="u-req-sub"></p></div>
+      <div class="card"><h3>Tokens hoje</h3><div class="usage-num" id="u-tok">â€”</div><div class="usage-bar"><div id="u-tok-bar" style="width:0%"></div></div><p class="sub" id="u-tok-sub"></p></div>
+      <div class="card"><h3>Total de requisiÃ§Ãµes</h3><div class="usage-num" id="u-total">â€”</div></div>
       <div class="card"><h3>Seus limites</h3><p class="sub" id="u-limits" style="line-height:1.9"></p></div>
     </div>
   </section>
 </div>
 
-<footer>VokeProxy — proxy 24/7 · <span id="foot-keys">—</span> chaves de upstream ativas · painel do operador: <a href="/admin" style="color:var(--accent)">/admin</a></footer>
+<footer>VokeProxy â€” proxy 24/7 Â· <span id="foot-status">â€”</span> Â· painel do operador: <a href="/admin" style="color:var(--accent)">/admin</a></footer>
 <div class="toast hidden" id="toast" role="status"></div>
 
 <script>
@@ -299,7 +297,7 @@ function escapeHtml(s) {
   return String(s || "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 async function copyText(t, btn) {
-  try { await navigator.clipboard.writeText(t); toast("Copiado para a área de transferência."); }
+  try { await navigator.clipboard.writeText(t); toast("Copiado para a Ã¡rea de transferÃªncia."); }
   catch { toast("Selecione o texto e use Ctrl+C."); }
 }
 function setPill(ok, text) {
@@ -311,26 +309,19 @@ function setPill(ok, text) {
 // ---------- status (landing + header) ----------
 async function loadStatus() {
   try {
-    const r = await fetch(API + "/api/public/health");
+    const r = await fetch(API + "/api/public/health", { cache: "no-store" });
     if (!r.ok) throw new Error("health " + r.status);
-    const d = await r.json();
-    document.getElementById("st-keys").textContent = d.keys_alive;
-    document.getElementById("st-users").textContent = d.users;
-    const up = d.uptime_s;
-    document.getElementById("st-uptime").textContent = up >= 3600 ? Math.floor(up / 3600) + "h" : Math.floor(up / 60) + "m";
-    document.getElementById("foot-keys").textContent = d.keys_alive;
-    setPill(d.keys_alive > 0, d.keys_alive + " chaves ativas" + (d.farm_keeper ? " · renovação automática" : ""));
-    if (d.keys_alive === 0) setPill(false, "farm em repôso — as chaves renovam automaticamente");
+    document.getElementById("st-status").textContent = "Operacional";
+    document.getElementById("foot-status").textContent = "operacional";
+    setPill(true, "online");
   } catch {
-    setPill(false, "servidor offline");
+    document.getElementById("st-status").textContent = "IndisponÃ­vel";
+    document.getElementById("foot-status").textContent = "indisponÃ­vel";
+    setPill(false, "offline");
   }
 }
 async function loadLandingLimits() {
-  try {
-    const r = await fetch(API + "/api/public/health");
-    const d = await r.json();
-    document.getElementById("fine-limits").textContent = "até 400 requisições e 4M tokens/dia, 20 req/min";
-  } catch {}
+  document.getElementById("fine-limits").textContent = "atÃ© 400 requisiÃ§Ãµes e 4M tokens/dia, 20 req/min";
   document.getElementById("landing-base").textContent = BASE_URL;
   document.getElementById("landing-curl").textContent =
 `curl -X POST ${BASE_URL}/chat/completions \\
@@ -409,15 +400,15 @@ async function loadKeys() {
   const tb = document.getElementById("keys-table");
   tb.innerHTML = ME.keys.map(k => {
     const isSel = k.key === active;
-    return `<tr><td>${isSel ? "vk_live_…<b style='color:var(--green)'>ativa no playground</b>" : escapeHtml(k.key.slice(0, 12) + "…" + k.key.slice(-4))}</td>
+    return `<tr><td>${isSel ? "vk_live_â€¦<b style='color:var(--green)'>ativa no playground</b>" : escapeHtml(k.key.slice(0, 12) + "â€¦" + k.key.slice(-4))}</td>
     <td>${new Date(k.created).toLocaleDateString("pt-BR")}</td>
     <td style="white-space:nowrap">
       ${!isSel ? `<button class="btn" onclick="useKey('${k.key}')">Usar</button> ` : ""}
       <button class="btn danger" onclick="deleteKey('${k.id}','${escapeHtml(k.key.slice(-4))}')">Remover</button>
     </td></tr>`;
-  }).join("") || '<tr><td colspan="3" class="sub">Nenhuma chave — crie uma ao lado.</td></tr>';
+  }).join("") || '<tr><td colspan="3" class="sub">Nenhuma chave â€” crie uma ao lado.</td></tr>';
   const sel = document.getElementById("pg-key");
-  sel.innerHTML = ME.keys.map(k => `<option value="${k.key}">${escapeHtml(k.key.slice(0, 14) + "…" + k.key.slice(-4))}</option>`).join("");
+  sel.innerHTML = ME.keys.map(k => `<option value="${k.key}">${escapeHtml(k.key.slice(0, 14) + "â€¦" + k.key.slice(-4))}</option>`).join("");
   if ([...sel.options].some(o => o.value === active)) sel.value = active;
   else if (sel.options.length) sel.selectedIndex = sel.options.length - 1;
   document.getElementById("int-key").textContent = sel.value || "(sem chave)";
@@ -481,8 +472,8 @@ const r = await client.chat.completions.create({
 console.log(r.choices[0].message.content);`;
   document.getElementById("snip-ide").textContent =
 `Base URL: ${BASE_URL}
-API key: ${key.slice(0, 14)}… (sua chave completa)
-Modelos: veja a aba Playground — qualquer id do catálogo funciona.`;
+API key: ${key.slice(0, 14)}â€¦ (sua chave completa)
+Modelos: veja a aba Playground â€” qualquer id do catÃ¡logo funciona.`;
 }
 
 // ---------- usage ----------
@@ -504,7 +495,7 @@ async function loadUsage() {
     document.getElementById("u-tok-sub").textContent = "input + output (estimativa em streaming)";
     document.getElementById("u-total").textContent = u.total_req;
     document.getElementById("u-limits").innerHTML =
-      `Por minuto: <b>${l.rpm} requisições</b><br>Por dia: <b>${l.day_req} requisições</b><br>Por dia: <b>${fmtTok(l.day_tokens)} tokens</b><br>Máx. de chaves: 5 por conta`;
+      `Por minuto: <b>${l.rpm} requisiÃ§Ãµes</b><br>Por dia: <b>${l.day_req} requisiÃ§Ãµes</b><br>Por dia: <b>${fmtTok(l.day_tokens)} tokens</b><br>MÃ¡x. de chaves: 5 por conta`;
   } catch (e) { toast(e.message); }
 }
 
@@ -520,7 +511,7 @@ async function loadModels() {
     sel.innerHTML = MODELS.map(m => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.id)}</option>`).join("");
     if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
     else if (sel.options.length) sel.selectedIndex = 0;
-    document.getElementById("chat-status").textContent = MODELS.length ? "Pronto — escolha um modelo e mande a primeira mensagem." : "Nenhum modelo disponível no momento.";
+    document.getElementById("chat-status").textContent = MODELS.length ? "Pronto â€” escolha um modelo e mande a primeira mensagem." : "Nenhum modelo disponÃ­vel no momento.";
   } catch (e) {
     document.getElementById("chat-status").textContent = e.message;
   }
@@ -537,7 +528,7 @@ async function sendMsg() {
   const text = input.value.trim();
   if (!text) return;
   const model = document.getElementById("pg-model").value;
-  if (!model) { toast("Aguarde o catálogo de modelos carregar."); return; }
+  if (!model) { toast("Aguarde o catÃ¡logo de modelos carregar."); return; }
   const key = activeKey();
   if (!key) { toast("Crie uma chave na aba Chaves."); return; }
   input.value = "";
@@ -552,7 +543,7 @@ async function sendMsg() {
   sending = true;
   document.getElementById("send").classList.add("hidden");
   document.getElementById("stop").classList.remove("hidden");
-  document.getElementById("chat-status").textContent = "Aguardando resposta…";
+  document.getElementById("chat-status").textContent = "Aguardando respostaâ€¦";
   chatAbort = new AbortController();
   const assistant = { role: "assistant", content: "", reasoning: "" };
   THREAD.push(assistant);
@@ -586,7 +577,7 @@ async function sendMsg() {
           if (payload === "[DONE]") { done = true; continue; }
           try {
             const d2 = JSON.parse(payload);
-            if (d2.error) { assistant.error = true; assistant.content += "\nERRO: " + (d2.error.message || "falha upstream"); renderThread(node, assistant); continue; }
+            if (d2.error) { assistant.error = true; assistant.content += "\nERRO: " + (d2.error.message || "falha no servidor"); renderThread(node, assistant); continue; }
             const delta = d2.choices?.[0]?.delta || {};
             const reasoning = delta.reasoning_content || delta.reasoning || delta.thinking || "";
             if (reasoning) assistant.reasoning += reasoning;
@@ -600,7 +591,7 @@ async function sendMsg() {
       }
     } else {
       const d2 = await r.json();
-      if (d2.error) throw new Error(d2.error.message || "falha upstream");
+      if (d2.error) throw new Error(d2.error.message || "falha no servidor");
       assistant.content = d2.choices?.[0]?.message?.content || "";
       assistant.reasoning = d2.choices?.[0]?.message?.reasoning_content || d2.choices?.[0]?.message?.reasoning || "";
       renderThread(node, assistant);
@@ -614,14 +605,14 @@ async function sendMsg() {
   chatAbort = null;
   document.getElementById("send").classList.remove("hidden");
   document.getElementById("stop").classList.add("hidden");
-  document.getElementById("chat-status").textContent = assistant.error ? "A requisição falhou — veja a mensagem acima." : "Concluído.";
+  document.getElementById("chat-status").textContent = assistant.error ? "A requisiÃ§Ã£o falhou â€” veja a mensagem acima." : "ConcluÃ­do.";
   renderThread();
 }
 function renderThread(node, message) {
   const thread = document.getElementById("thread");
   if (node && message) {
     node.className = "msg assistant";
-    node.innerHTML = (message.reasoning ? `<details class="reason"><summary>Raciocínio</summary>${escapeHtml(message.reasoning)}</details>` : "") + `<div class="msg-body">${renderContent(message.content)}</div>` + (sending ? `<span class="spin"></span>` : "");
+    node.innerHTML = (message.reasoning ? `<details class="reason"><summary>RaciocÃ­nio</summary>${escapeHtml(message.reasoning)}</details>` : "") + `<div class="msg-body">${renderContent(message.content)}</div>` + (sending ? `<span class="spin"></span>` : "");
     thread.scrollTop = thread.scrollHeight;
     return node;
   }
@@ -633,7 +624,7 @@ function renderThread(node, message) {
   for (const m of THREAD) {
     const div = document.createElement("div");
     div.className = "msg " + m.role;
-    div.innerHTML = (m.role === "assistant" && m.reasoning ? `<details class="reason"><summary>Raciocínio</summary>${escapeHtml(m.reasoning)}</details>` : "") + `<div class="msg-body">${m.role === "user" ? escapeHtml(m.content) : renderContent(m.content)}</div>`;
+    div.innerHTML = (m.role === "assistant" && m.reasoning ? `<details class="reason"><summary>RaciocÃ­nio</summary>${escapeHtml(m.reasoning)}</details>` : "") + `<div class="msg-body">${m.role === "user" ? escapeHtml(m.content) : renderContent(m.content)}</div>`;
     thread.appendChild(div);
   }
   thread.scrollTop = thread.scrollHeight;

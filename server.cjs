@@ -1547,21 +1547,7 @@ function usageHandler(req, res) {
 }
 __name(usageHandler, "usageHandler");
 function healthHandler(req, res) {
-  const farm = loadStore();
-  const now = Date.now() / 1e3;
-  const alive = farm.filter((k) => {
-    if (k.dead) return false;
-    const e = parseExpiry(k.expires_at);
-    return !(e && e <= now);
-  }).length;
-  sendJson2(res, 200, {
-    ok: true,
-    keys_alive: alive,
-    keys_total: farm.length,
-    users: publicUsers.length,
-    uptime_s: Math.floor((Date.now() - bootAt) / 1e3),
-    farm_keeper: process.env.VOKE_FARM_KEEPER === "1"
-  });
+  sendJson2(res, 200, { ok: true });
 }
 __name(healthHandler, "healthHandler");
 function modelsPublicHandler(req, res) {
@@ -2003,7 +1989,7 @@ var server = import_node_http.default.createServer(async (req, res) => {
       return res.end(html);
     }
     if (route === "/health") {
-      return sendJson2(res, 200, { status: "ok", service: "VokeProxy", keys_alive: ring.alive().length, users: publicUsers.length, farm_keeper: process.env.VOKE_FARM_KEEPER === "1" });
+      return sendJson2(res, 200, { status: "ok" });
     }
     if (route.startsWith("/assets/")) {
       const assetName = decodeURIComponent(route.slice("/assets/".length));
