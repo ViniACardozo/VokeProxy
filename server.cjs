@@ -1881,6 +1881,11 @@ var ADMIN_ROUTES = [
     saveStore(keys);
     sendJson2(res, 200, { ok: true, added, total: keys.length });
   }],
+  ["/admin/api/recover", "POST", async (req, res) => {
+    recoverFarm(pushEvent).catch(() => {
+    });
+    sendJson2(res, 202, { ok: true });
+  }],
   ["/admin/api/probe", "GET", async (req, res) => {
     const target = String(req.query.url || "");
     if (!/^https?:\/\//.test(target)) return sendJson2(res, 400, { error: "url invalida" });
