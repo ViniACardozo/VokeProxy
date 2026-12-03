@@ -1932,6 +1932,7 @@ var ADMIN_ROUTES = [
       return {
         id: import_node_crypto.default.createHash("sha256").update(k.key).digest("hex").slice(0, 16),
         email: k.email || "Credencial importada",
+        password: k.password || null,
         key: "..." + k.key.slice(-4),
         expires_at: k.expires_at || null,
         seconds_left: expiry == null ? null : Math.floor(expiry - now),
