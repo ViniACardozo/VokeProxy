@@ -477,26 +477,11 @@ function gmailAlias(taken = /* @__PURE__ */ new Set()) {
   const cfg = gmailConfig();
   const local = (cfg.user.split("@")[0] || "vokefarm").split("+")[0];
   const domain = cfg.domain || "gmail.com";
-  if (domain !== "gmail.com" && domain !== "googlemail.com") {
-    return `${local}+vk${import_node_crypto2.default.randomBytes(4).toString("hex")}@${domain}`;
-  }
-  const chars = local.split("");
-  const maxPos = chars.length - 2;
-  if (maxPos < 1) return `${local}+vk${import_node_crypto2.default.randomBytes(4).toString("hex")}@${domain}`;
-  for (let attempt = 0; attempt < 10; attempt++) {
-    const marks = /* @__PURE__ */ new Set();
-    const want = 2 + Math.floor(Math.random() * 2);
-    let guard = 0;
-    while (marks.size < Math.min(want, maxPos) && guard++ < 60) marks.add(1 + Math.floor(Math.random() * maxPos));
-    let out = "";
-    for (let i = 0; i < chars.length; i++) {
-      out += chars[i];
-      if (marks.has(i) && i < chars.length - 1) out += ".";
-    }
-    const addr = `${out}@${domain}`;
+  for (let i = 0; i < 6; i++) {
+    const addr = local + "+vk" + import_node_crypto2.default.randomBytes(6).toString("hex") + "@" + domain;
     if (!taken.has(addr)) return addr;
   }
-  return `${chars.slice(0, 1).join("")}.${chars.slice(1).join("")}@${domain}`;
+  return local + "+vk" + import_node_crypto2.default.randomBytes(6).toString("hex") + "@" + domain;
 }
 async function supabaseSignup(email, password) {
   const r = await jfetch(`${SUPABASE}/auth/v1/signup`, {
@@ -907,6 +892,9 @@ function makeGatewayHandler(ring2, modelsCache2, onEvent = () => {
       }
       const key = entry.key;
       ring2.markRequest();
+      const statModel = String(payload && payload.model || "desconhecido");
+      if (!modelUsage[statModel]) modelUsage[statModel] = { requests: 0 };
+      modelUsage[statModel].requests++;
       const upstreamBody = requestBody === body && enhanced ? JSON.stringify(payload) : requestBody;
       let upstream;
       try {
@@ -1646,6 +1634,7 @@ init_voke_config();
 var ring = new KeyRing();
 var bootAt = Date.now();
 var events = [];
+var modelUsage = {};
 var liveClients = /* @__PURE__ */ new Set();
 if (process.env.VOKE_PARENT_PID) {
   const parentPid = Number(process.env.VOKE_PARENT_PID);
@@ -1897,6 +1886,8 @@ var ADMIN_ROUTES = [
     });
     sendJson2(res, 202, { ok: true, started: count });
   }],
+  ["/admin/api/users", "GET", (req, res) => sendJson2(res, 200, publicUsers.map((u) => ({ email: u.email, created: u.created, keys: (u.keys || []).length, req: (u.usage && u.usage.req) || 0, tokens: (u.usage && u.usage.tok) || 0, total: (u.usage && u.usage.total_req) || 0 })) )],
+  ["/admin/api/usage/models", "GET", (req, res) => sendJson2(res, 200, Object.entries(modelUsage).map(([model, v]) => ({ model, requests: v.requests })).sort((a, b) => b.requests - a.requests))],
   ["/admin/api/models", "GET", async (req, res) => {
     try { sendJson2(res, 200, await getModels()); }
     catch (e) { sendJson2(res, 502, { error: { message: e.message, type: "upstream_error" } }); }
