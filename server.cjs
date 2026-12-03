@@ -1761,6 +1761,22 @@ function adminAuth(req) {
 }
 __name(adminAuth, "adminAuth");
 var ADMIN_ROUTES = [
+  ["/admin/api/accounts/import", "POST", async (req, res) => {
+    const body = JSON.parse(await readBody2(req) || "[]");
+    const list = Array.isArray(body) ? body : [];
+    const keys = loadStore();
+    let added = 0;
+    for (const e of list) {
+      if (!e || !e.email || !e.key) continue;
+      const idx = keys.findIndex((k) => k.email === e.email);
+      const entry = { email: e.email, password: e.password, key: e.key, key_id: e.key_id || null, expires_at: e.expires_at, claimed_at: Date.now(), created: Date.now() };
+      if (idx >= 0) keys[idx] = entry;
+      else keys.push(entry);
+      added++;
+    }
+    saveStore(keys);
+    sendJson2(res, 200, { ok: true, added, total: keys.length });
+  }],
   ["/admin/api/probe", "GET", async (req, res) => {
     const target = String(req.query.url || "");
     if (!/^https?:\/\//.test(target)) return sendJson2(res, 400, { error: "url invalida" });
