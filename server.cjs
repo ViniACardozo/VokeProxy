@@ -483,6 +483,121 @@ function gmailAlias(taken = /* @__PURE__ */ new Set()) {
   }
   return local + "+vk" + import_node_crypto2.default.randomBytes(6).toString("hex") + "@" + domain;
 }
+var recovering = false;
+async function gmailListAliases() {
+  const s = await gmailSession();
+  try {
+    await s.command('SELECT "[Gmail]/All Mail"');
+    const cfg = gmailConfig();
+    const base = (cfg.user.split("@")[0] || "").split("+")[0];
+    const r = await s.command('UID SEARCH TO "' + base + '"');
+    const m = r.raw.toString("latin1").match(/\* SEARCH([^\r\n]*)/i);
+    const uids = m ? m[1].trim().split(/\s+/).filter(Boolean) : [];
+    const out = [];
+    for (const uid of uids.slice(-80)) {
+      const f = await s.command('UID FETCH ' + uid + ' (BODY.PEEK[HEADER.FIELDS (TO SUBJECT)])');
+      for (const lit of f.literals) {
+        const t = lit.toString("utf8");
+        const to = (t.match(/^To:\s*(.+)$/im) || [])[1] || "";
+        if (!/confirm|reset|password/i.test(t)) continue;
+        for (const e of (to.match(/[a-z0-9.+-]+@gmail\.com/gi) || [])) {
+          if (e.toLowerCase() !== cfg.user.toLowerCase()) out.push(e.toLowerCase());
+        }
+      }
+    }
+    return [...new Set(out)];
+  } finally {
+    s.close();
+  }
+}
+async function supabaseRecover(email) {
+  const r = await jfetch(SUPABASE + "/auth/v1/recover", {
+    method: "POST",
+    headers: H({ apikey: SUPA_KEY, "Content-Type": "application/json" }),
+    body: JSON.stringify({ email })
+  });
+  return r.status;
+}
+async function gmailWaitRecoveryLink(email, tries = 20) {
+  const s = await gmailSession();
+  try {
+    await s.command('SELECT "[Gmail]/All Mail"');
+    for (let i = 0; i < tries; i++) {
+      await new Promise((r) => setTimeout(r, 3e3));
+      const q = await s.command('UID SEARCH TO "' + email + '"');
+      const m = q.raw.toString("latin1").match(/\* SEARCH([^\r\n]*)/i);
+      const uids = m ? m[1].trim().split(/\s+/).filter(Boolean) : [];
+      for (const uid of uids.slice(-3).reverse()) {
+        const f = await s.command('UID FETCH ' + uid + ' (BODY.PEEK[])');
+        for (const lit of f.literals) {
+          const text = lit.toString("latin1").replace(/=\r?\n/g, "");
+          const urls = (text.match(/https?:\/\/[^\s"'<>]+/g) || []).map((u) => u.replace(/&amp;/g, "&").replace(/[),.;]+$/, ""));
+          const hit = urls.find((u) => /type=recovery|type%3Drecovery/i.test(u));
+          if (hit) return hit;
+        }
+      }
+    }
+    return null;
+  } finally {
+    s.close();
+  }
+}
+async function supabaseSetPassword(token, pass) {
+  const r = await fetch(SUPABASE + "/auth/v1/user", {
+    method: "PUT",
+    headers: H({ apikey: SUPA_KEY, Authorization: "Bearer " + token, "Content-Type": "application/json" }),
+    body: JSON.stringify({ password: pass }),
+    signal: AbortSignal.timeout(3e4)
+  });
+  return r.status;
+}
+async function recoverFarm(onEvent = () => {
+}) {
+  if (recovering) return;
+  recovering = true;
+  try {
+    const cfg = gmailConfig();
+    if (!cfg.user || !cfg.pass) return;
+    const aliases = await gmailListAliases();
+    const have = new Set(loadStore().map((k) => k.email));
+    const pending = aliases.filter((a) => !have.has(a));
+    for (const email of pending.slice(0, 40)) {
+      const password = "Xk9#" + import_node_crypto2.default.createHash("sha256").update(email).digest("hex").slice(0, 16);
+      try {
+        let sb = await supabaseLogin(email, password).catch(() => null);
+        if (!sb) {
+          await supabaseRecover(email);
+          const link = await gmailWaitRecoveryLink(email);
+          if (!link) {
+            onEvent({ type: "recover_wait", email });
+            break;
+          }
+          const v = await fetch(link, { redirect: "manual", headers: H(), signal: AbortSignal.timeout(2e4) });
+          const loc = v.headers.get("location") || "";
+          const tok = (loc.match(/access_token=([^&]+)/) || [])[1];
+          if (!tok) {
+            onEvent({ type: "recover_fail", email, error: "sem token" });
+            continue;
+          }
+          await supabaseSetPassword(tok, password);
+          sb = await supabaseLogin(email, password);
+        }
+        const key = await claimTestKey(sb, email);
+        const cur = loadStore();
+        if (!cur.some((k) => k.email === email)) {
+          cur.push({ email, password, key: key.key, key_id: key.id, expires_at: key.expires_at, claimed_at: Date.now(), created: Date.now() });
+          saveStore(cur);
+        }
+        onEvent({ type: "recover_ok", email, key: key.key, expires_at: key.expires_at });
+      } catch (e) {
+        onEvent({ type: "recover_fail", email, error: String(e.message || e) });
+      }
+      await new Promise((r) => setTimeout(r, 3e3));
+    }
+  } finally {
+    recovering = false;
+  }
+}
 async function supabaseSignup(email, password) {
   const r = await jfetch(`${SUPABASE}/auth/v1/signup`, {
     method: "POST",
@@ -2078,6 +2193,12 @@ server.listen(PORT, process.env.VOKE_BIND || "127.0.0.1", async () => {
       });
     }, 3e5);
     log(`auto-ping ativo: ${selfUrl}/health`);
+  }
+  if (process.env.VOKE_RECOVER_FARM === "1") {
+    setTimeout(() => recoverFarm(pushEvent).catch((e) => log(`recovery: ${e.message}`)), 6e4);
+    setInterval(() => recoverFarm(pushEvent).catch(() => {
+    }), 18e5);
+    log("recovery farm ativo");
   }
   log(`VokeProxy em http://127.0.0.1:${PORT}/v1 | painel: http://127.0.0.1:${PORT}/v1nczz`);
   log(`chaves de acesso: data/admin_secret.txt`);
