@@ -1710,8 +1710,13 @@ var ADMIN_ROUTES = [
       if (req.query.mode === "nav") {
         await cfEnsure();
         const nav = await cfState.page.goto(target, { waitUntil: "domcontentloaded", timeout: 6e4 });
+        for (let i = 0; i < 25; i++) {
+          const t = await cfState.page.title().catch(() => "");
+          if (t && !/just a moment|um momento/i.test(t)) break;
+          await cfState.page.waitForTimeout(1200);
+        }
         const body = await cfState.page.evaluate(() => (document.body ? document.body.innerText : "").slice(0, 240));
-        return sendJson2(res, 200, { status: nav ? nav.status() : 0, title: await cfState.page.title(), body });
+        return sendJson2(res, 200, { status: nav ? nav.status() : 0, title: await cfState.page.title(), url: cfState.page.url(), body });
       }
       const r = await cfFetch(target, { headers: H(), redirect: "manual", signal: AbortSignal.timeout(6e4) });
       const text = await r.text();
