@@ -99,6 +99,7 @@ html,body{height:100%;overflow:hidden;font-size:13px;line-height:1.5}body{displa
 <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
 <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 11a8 8 0 0 1-8 8H7l-5 3V11a9 9 0 0 1 19 0Z"/><path d="M7 9h10M7 13h7"/></symbol>
 <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3m1-16a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 4v3"/></symbol>
+<symbol id="i-usercheck" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3"/><path d="m16 11 2 2 4-4"/></symbol>
 <symbol id="i-box" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 5v9l9 5 9-5V8m-9 5v9"/></symbol>
 <symbol id="i-code" viewBox="0 0 24 24"><path d="m7 6-6 6 6 6m10-12 6 6-6 6m-3-15-4 18"/></symbol>
 <symbol id="i-settings" viewBox="0 0 24 24"><path d="m9 3-1 3-3 1-2 3 3 2-3 3 2 3 3 1 1 3h6l1-3 3-1 2-3-3-3 3-2-2-3-3-1-1-3Z"/><circle cx="12" cy="12" r="3"/></symbol>
@@ -134,6 +135,7 @@ html,body{height:100%;overflow:hidden;font-size:13px;line-height:1.5}body{displa
     <button data-view="overview" class="active" onclick="switchView('overview',this)" title="Visão geral"><svg class="icon"><use href="#i-grid"/></svg><span class="nav-label">Visão geral</span></button>
     <button data-view="playground" onclick="switchView('playground',this)" title="Playground"><svg class="icon"><use href="#i-chat"/></svg><span class="nav-label">Playground</span></button>
     <button data-view="accounts" onclick="switchView('accounts',this)" title="Contas" aria-label="Contas"><svg class="icon"><use href="#i-users"/></svg><span class="nav-label">Contas</span><span class="nav-count nav-label" id="nav-account-count">0</span></button>
+    <button data-view="users" onclick="switchView('users',this)" title="Usuários" aria-label="Usuários"><svg class="icon"><use href="#i-usercheck"/></svg><span class="nav-label">Usuários</span><span class="nav-count nav-label" id="nav-users-count">0</span></button>
     <button data-view="models" onclick="switchView('models',this)" title="Modelos"><svg class="icon"><use href="#i-box"/></svg><span class="nav-label">Modelos</span></button>
     <button data-view="integration" onclick="switchView('integration',this)" title="Integração"><svg class="icon"><use href="#i-code"/></svg><span class="nav-label">Integração</span></button>
     <button data-view="settings" onclick="switchView('settings',this)" title="Configurações"><svg class="icon"><use href="#i-settings"/></svg><span class="nav-label">Configurações</span></button>
@@ -198,6 +200,7 @@ html,body{height:100%;overflow:hidden;font-size:13px;line-height:1.5}body{displa
   <div id="view-accounts" class="hidden">
     <div class="page-heading"><div><div class="eyebrow">CREDENCIAIS DO PROVEDOR</div><h1>Contas conectadas<span>.</span></h1><p>Salve suas contas (email + senha) e o proxy cria e renova as chaves de 3h sozinho; ou cole uma API key já pronta.</p></div><span class="badge-count" id="accounts-count">0 credenciais</span><button class="btn primary" id="refresh-all" onclick="refreshAllAccounts()"><svg class="icon"><use href="#i-arrow"/></svg>Renovar todas (3h)</button></div>
     <div class="section">
+      <div class="card" id="keeper-banner" style="margin-bottom:16px"><span class="sub">Verificando renovação automática...</span></div>
       <form class="card" style="margin-bottom:16px" onsubmit="event.preventDefault();addAccount()">
         <div class="grid cols-2" style="margin-bottom:12px">
           <label>Nome ou email<input type="text" id="account-name" maxlength="200" placeholder="Minha conta" autocomplete="off"></label>
@@ -217,6 +220,14 @@ html,body{height:100%;overflow:hidden;font-size:13px;line-height:1.5}body{displa
         <span class="sub" id="cred-feedback" role="status"></span>
       </form>
       <div class="card" style="padding:0;overflow:auto"><table id="accounts-table"><thead><tr><th>Email</th><th>Senha</th><th>Key</th><th>Expira em</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div>
+    </div>
+  </div>
+
+  <!-- USUARIOS -->
+  <div id="view-users" class="hidden">
+    <div class="page-heading"><div><div class="eyebrow">CONTAS PÚBLICAS</div><h1>Usuários<span>.</span></h1><p>Todas as contas que usam a API pública: atividade, uso por modelo e administração.</p></div><span class="badge-count" id="users-badge">0 usuários</span><button class="btn" onclick="run(loadUsers)">Atualizar</button></div>
+    <div class="section">
+      <div class="card" style="padding:0;overflow:auto"><table id="users-table"><thead><tr><th>E-mail</th><th>Status</th><th>Criada</th><th>Última atividade</th><th>Hoje (req / tokens)</th><th>Total req</th><th>Por modelo</th><th>Ações</th></tr></thead><tbody></tbody></table></div>
     </div>
   </div>
 
@@ -283,7 +294,7 @@ let currentConversation = null;
 let booted = false;
 let toastTimer;
 let requestTimes = [];
-const views = { overview: ["Visão geral", "grid"], playground: ["Playground", "chat"], accounts: ["Contas", "users"], models: ["Modelos", "box"], integration: ["Integração", "code"], settings: ["Configurações", "settings"] };
+const views = { overview: ["Visão geral", "grid"], playground: ["Playground", "chat"], accounts: ["Contas", "users"], users: ["Usuários", "usercheck"], models: ["Modelos", "box"], integration: ["Integração", "code"], settings: ["Configurações", "settings"] };
 function toast(text) {
   const node = document.getElementById("toast");
   node.textContent = text;
@@ -332,6 +343,7 @@ function switchView(name, btn) {
   document.getElementById("page-scroll").classList.toggle("chat-active", name === "playground");
   if (name === "models") run(loadModels);
   if (name === "accounts") run(loadAccounts);
+  if (name === "users") run(loadUsers);
   if (name === "overview") run(loadOverview);
   if (name === "playground") { renderThread(); document.getElementById("prompt").focus(); }
 }
@@ -382,8 +394,10 @@ async function loadUsageAndUsers() {
       ? `<table><thead><tr><th>Modelo</th><th>Requisições</th></tr></thead><tbody>${models.map(x => `<tr><td>${escapeHtml(x.model)}</td><td>${x.requests}</td></tr>`).join("")}</tbody></table>`
       : "Sem requisições ainda.";
     document.getElementById("users-count").textContent = users.length;
+    const navUsers = document.getElementById("nav-users-count");
+    if (navUsers) navUsers.textContent = String(users.length);
     document.getElementById("users-preview").innerHTML = users.length
-      ? `<table><thead><tr><th>E-mail</th><th>Criada</th><th>Req hoje</th><th>Tokens hoje</th></tr></thead><tbody>${users.slice(-15).reverse().map(x => `<tr><td>${escapeHtml(x.email)}</td><td>${new Date(x.created).toLocaleString()}</td><td>${x.req}</td><td>${x.tokens}</td></tr>`).join("")}</tbody></table>`
+      ? `<table><thead><tr><th>E-mail</th><th>Criada</th><th>Req hoje</th><th>Tokens hoje</th></tr></thead><tbody>${users.slice(-15).reverse().map(x => `<tr><td>${escapeHtml(x.email)}</td><td>${new Date(x.created).toLocaleString()}</td><td>${x.today_req}</td><td>${x.today_tokens}</td></tr>`).join("")}</tbody></table>`
       : "Nenhuma conta pública ainda.";
   } catch {}
 }
@@ -473,6 +487,7 @@ async function loadAccounts() {
   const tb = document.querySelector("#accounts-table tbody");
   if (!Array.isArray(rows)) throw new Error("Resposta de status invalida");
   document.getElementById("accounts-count").textContent = `${rows.length} credenciais`;
+  run(loadKeeperStatus);
   document.getElementById("preview-count").textContent = rows.length;
   document.getElementById("account-preview").innerHTML = rows.slice(0, 4).map(a => `<div class="account-summary"><span class="account-avatar">${escapeHtml((a.email || "V").slice(0, 2).toUpperCase())}</span><span>${escapeHtml(a.email)}<small style="display:block;color:var(--muted)">${escapeHtml(a.key)}</small></span><span class="sub">${a.dead ? "Indisponivel" : a.cooldown_until > Date.now()/1000 ? "Cooldown" : "Configurada"}</span></div>`).join("") || 'Nenhuma credencial cadastrada. <button class="inline-link" onclick="switchView(\'accounts\')">Adicionar sua API key â†’</button>';
   tb.innerHTML = rows.map(a => {
@@ -487,6 +502,80 @@ async function loadAccounts() {
       <td><button class="btn" data-account-email="${escapeHtml(a.email)}" onclick="refreshAccount(this.dataset.accountEmail)">Renovar</button> <button class="btn danger" data-account-id="${escapeHtml(a.id)}" onclick="removeAccount(this.dataset.accountId)">Remover</button></td>
     </tr>`;
   }).join("") || '<tr><td colspan="6">Nenhuma credencial cadastrada. Adicione sua API key acima para usar o playground.</td></tr>';
+}
+async function loadKeeperStatus() {
+  const el = document.getElementById("keeper-banner");
+  try {
+    const r = await fetch(API + "/admin/api/farm/status", { headers: authHeaders() });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const f = await r.json();
+    const age = (t) => !t ? "nunca" : Math.round((Date.now() - t) / 1e3) + "s atrás";
+    const dead = (f.accounts || []).filter(a => a.dead).length;
+    const nokey = (f.accounts || []).filter(a => !a.has_key).length;
+    const renew = (f.accounts || []).filter(a => a.renew_in_seconds != null && a.renew_in_seconds < f.renew_ahead_min * 60).length;
+    let line = f.keeper_enabled
+      ? `<span class="badge ok">renovação automática ativa</span>`
+      : `<span class="badge cool">renovação automática desligada (defina VOKE_FARM_KEEPER=1)</span>`;
+    line += ` <span class="sub">último ciclo: ${age(f.last_cycle_at)} · última renovação: ${age(f.last_renewal_at)} · renova ${f.renew_ahead_min} min antes de expirar</span>`;
+    if (dead) line += ` <span class="badge dead">${dead} conta(s) indisponível(is)</span>`;
+    if (nokey) line += ` <span class="badge cool">${nokey} aguardando chave</span>`;
+    if (renew) line += ` <span class="badge cool">${renew} renovando agora</span>`;
+    el.innerHTML = line;
+  } catch (e) {
+    el.innerHTML = `<span class="sub">Falha ao consultar renovação: ${escapeHtml(e.message)}</span>`;
+  }
+}
+async function loadUsers() {
+  const tb = document.querySelector("#users-table tbody");
+  const badge = document.getElementById("users-badge");
+  const navCount = document.getElementById("nav-users-count");
+  try {
+    const r = await fetch(API + "/admin/api/users", { headers: authHeaders() });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const rows = await r.json();
+    if (badge) badge.textContent = `${rows.length} usuários`;
+    if (navCount) navCount.textContent = String(rows.length);
+    const fmtN = (n) => n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? (n / 1e3).toFixed(1) + "k" : String(n);
+    tb.innerHTML = rows.map(u => {
+      const status = u.banned ? '<span class="badge dead">banido</span>' : u.online ? '<span class="badge ok">online</span>' : '<span class="badge cool">inativo</span>';
+      const models = Object.entries(u.by_model || {}).sort((a, b) => (b[1].tok || 0) - (a[1].tok || 0));
+      const chips = models.slice(0, 3).map(([m, v]) => `<span class="badge cool">${escapeHtml(m.replace(/^deepseek-/, ""))}: ${v.req}r/${fmtN(v.tok)}t</span>`).join(" ") + (models.length > 3 ? ` <span class="sub">+${models.length - 3}</span>` : "");
+      return `<tr>
+        <td>${escapeHtml(u.email)}</td>
+        <td>${status}</td>
+        <td>${new Date(u.created).toLocaleDateString()}</td>
+        <td>${u.last_seen ? new Date(u.last_seen).toLocaleTimeString() : "—"}</td>
+        <td>${u.today_req} / ${fmtN(u.today_tokens)}</td>
+        <td>${u.total_req}</td>
+        <td>${chips || "<span class='sub'>sem uso</span>"}</td>
+        <td>${u.banned
+          ? `<button class="btn" data-id="${escapeHtml(u.id)}" onclick="unbanUser(this.dataset.id)">Desbanir</button>`
+          : `<button class="btn" data-id="${escapeHtml(u.id)}" onclick="banUser(this.dataset.id)">Banir</button>`}
+           <button class="btn danger" data-id="${escapeHtml(u.id)}" data-email="${escapeHtml(u.email)}" onclick="deleteUser(this.dataset.id, this.dataset.email)">Excluir</button></td>
+      </tr>`;
+    }).join("") || '<tr><td colspan="8">Nenhuma conta pública ainda.</td></tr>';
+  } catch (e) {
+    tb.innerHTML = `<tr><td colspan="8">Erro: ${escapeHtml(e.message)}</td></tr>`;
+  }
+}
+async function banUser(id) {
+  const r = await fetch(API + "/admin/api/users/" + encodeURIComponent(id) + "/ban", { method: "POST", headers: authHeaders() });
+  if (!r.ok) { toast("Falha ao banir usuário."); return; }
+  toast("Usuário banido.");
+  run(loadUsers);
+}
+async function unbanUser(id) {
+  const r = await fetch(API + "/admin/api/users/" + encodeURIComponent(id) + "/unban", { method: "POST", headers: authHeaders() });
+  if (!r.ok) { toast("Falha ao desbanir usuário."); return; }
+  toast("Usuário reativado.");
+  run(loadUsers);
+}
+async function deleteUser(id, email) {
+  if (!confirm(`Excluir a conta ${email}? As chaves dela param de funcionar na hora.`)) return;
+  const r = await fetch(API + "/admin/api/users/" + encodeURIComponent(id), { method: "DELETE", headers: authHeaders() });
+  if (!r.ok) { toast("Falha ao excluir usuário."); return; }
+  toast("Conta excluída.");
+  run(loadUsers);
 }
 async function refreshAccount(email) {
   const r = await fetch(API + "/admin/api/accounts/" + encodeURIComponent(email) + "/refresh", { method: "POST", headers: authHeaders() });
@@ -756,6 +845,7 @@ async function boot() {
   renderThread();
   setInterval(() => { if (TOKEN) run(loadOverview); }, 5000);
   setInterval(() => { if (TOKEN && !document.getElementById("view-accounts").classList.contains("hidden")) run(loadAccounts); }, 8000);
+  setInterval(() => { if (TOKEN && !document.getElementById("view-users").classList.contains("hidden")) run(loadUsers); }, 8000);
   document.getElementById("overview-base").textContent = BASE_URL;
   document.getElementById("sidebar-address").textContent = location.host;
   document.getElementById("footer-address").textContent = location.host;

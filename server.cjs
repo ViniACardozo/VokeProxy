@@ -940,6 +940,7 @@ async function keepFarmFed(ring2, minAlive, onEvent = () => {
             delete entry.dead;
             saveStore(keys);
             ring2.markRenewal();
+            keeperState.lastRenewalAt = Date.now();
             onEvent({ type: "renewal", email: entry.email, expires_at: entry.expires_at });
             log2(`renova preventiva: ${entry.email} -> 3h novas`);
           } catch (e) {
@@ -961,6 +962,7 @@ async function keepFarmFed(ring2, minAlive, onEvent = () => {
       if (ring2.alive().length < minAlive) {
         await provisionMissing(ring2, minAlive, onEvent);
       }
+      keeperState.lastCycleAt = Date.now();
     } catch (e) {
       ring2.markError();
       log2(`keeper erro: ${e.message}`);
@@ -1126,6 +1128,7 @@ function makeGatewayHandler(ring2, modelsCache2, onEvent = () => {
       const statModel = String(payload && payload.model || "desconhecido");
       if (!modelUsage[statModel]) modelUsage[statModel] = { requests: 0 };
       modelUsage[statModel].requests++;
+      req.__model = statModel;
       const upstreamBody = requestBody === body && enhanced ? JSON.stringify(payload) : requestBody;
       let upstream;
       try {
@@ -1661,7 +1664,8 @@ function publicAuthUser(req) {
   const h = (req.headers.authorization || "").replace(/^Bearer\s+/i, "");
   const p = verifyToken(h);
   if (!p) return null;
-  return publicUsers.find((u) => u.id === p.uid) || null;
+  const u = publicUsers.find((u2) => u2.id === p.uid) || null;
+  return u && !u.banned ? u : null;
 }
 __name(publicAuthUser, "publicAuthUser");
 function clientIpOf(req) {
@@ -1670,8 +1674,9 @@ function clientIpOf(req) {
   return req.socket.remoteAddress || "local";
 }
 __name(clientIpOf, "clientIpOf");
-function bumpPublicUsage(user, status, usage) {
+function bumpPublicUsage(user, status, usage, model) {
   const today = todayUTC();
+  user.last_seen = Date.now();
   const d = user.usage || (user.usage = { day: today, req: 0, tok: 0, total_req: 0 });
   if (d.day !== today) {
     d.day = today;
@@ -1685,6 +1690,13 @@ function bumpPublicUsage(user, status, usage) {
   if (usage) {
     const t = (Number(usage.prompt_tokens) || 0) + (Number(usage.completion_tokens) || 0);
     if (t > 0) d.tok = (d.tok || 0) + t;
+    if (t > 0 && model) {
+      const bm = user.by_model || (user.by_model = {});
+      const m = bm[model] || (bm[model] = { req: 0, tok: 0 });
+      m.req = (m.req || 0) + 1;
+      m.tok = (m.tok || 0) + t;
+      user.last_model = model;
+    }
   }
   publicDirty = true;
 }
@@ -1866,6 +1878,7 @@ var ring = new KeyRing();
 var bootAt = Date.now();
 var events = [];
 var modelUsage = {};
+var keeperState = { lastCycleAt: 0, lastRenewalAt: 0 };
 var liveClients = /* @__PURE__ */ new Set();
 if (process.env.VOKE_PARENT_PID) {
   const parentPid = Number(process.env.VOKE_PARENT_PID);
@@ -2147,7 +2160,41 @@ var ADMIN_ROUTES = [
     });
     sendJson2(res, 202, { ok: true, started: count });
   }],
-  ["/admin/api/users", "GET", (req, res) => sendJson2(res, 200, publicUsers.map((u) => ({ email: u.email, created: u.created, keys: (u.keys || []).length, req: (u.usage && u.usage.req) || 0, tokens: (u.usage && u.usage.tok) || 0, total: (u.usage && u.usage.total_req) || 0 })) )],
+  ["/admin/api/users", "GET", (req, res) => sendJson2(res, 200, publicUsers.map((u) => ({ id: u.id, email: u.email, created: u.created, banned: !!u.banned, keys: (u.keys || []).length, last_seen: u.last_seen || null, online: !!(u.last_seen && Date.now() - u.last_seen < 3e5), today_req: (u.usage && u.usage.day === todayUTC()) ? u.usage.req || 0 : 0, today_tokens: (u.usage && u.usage.day === todayUTC()) ? u.usage.tok || 0 : 0, total_req: (u.usage && u.usage.total_req) || 0, by_model: u.by_model || {}, last_model: u.last_model || null })) )],
+  ["/admin/api/users/:id/ban", "POST", (req, res) => {
+    const u = publicUsers.find((x) => x.id === req.params.id);
+    if (!u) return sendJson2(res, 404, { error: "conta nao encontrada" });
+    u.banned = true;
+    publicDirty = true;
+    flushPublicUsers();
+    pushEvent({ type: "user_banned", email: u.email });
+    sendJson2(res, 200, { ok: true, banned: true });
+  }],
+  ["/admin/api/users/:id/unban", "POST", (req, res) => {
+    const u = publicUsers.find((x) => x.id === req.params.id);
+    if (!u) return sendJson2(res, 404, { error: "conta nao encontrada" });
+    delete u.banned;
+    publicDirty = true;
+    flushPublicUsers();
+    pushEvent({ type: "user_unbanned", email: u.email });
+    sendJson2(res, 200, { ok: true, banned: false });
+  }],
+  ["/admin/api/users/:id", "DELETE", (req, res) => {
+    const idx = publicUsers.findIndex((x) => x.id === req.params.id);
+    if (idx < 0) return sendJson2(res, 404, { error: "conta nao encontrada" });
+    const [removed] = publicUsers.splice(idx, 1);
+    rebuildPublicIndex();
+    saveUsersFile(publicUsers);
+    pushEvent({ type: "user_deleted", email: removed.email });
+    sendJson2(res, 200, { ok: true, deleted: removed.email });
+  }],
+  ["/admin/api/farm/status", "GET", (req, res) => {
+    const entries = loadStore().map((k) => {
+      const exp = parseExpiry(k.expires_at);
+      return { email: k.email, key_id: k.key_id || null, has_key: !!k.key, expires_at: k.expires_at || null, seconds_left: exp == null ? null : Math.max(0, Math.floor(exp - Date.now() / 1e3)), renew_in_seconds: exp == null ? null : Math.max(0, Math.floor(exp - Date.now() / 1e3 - RENEW_AHEAD)), dead: !!k.dead, fail_count: k.fail_count || 0, last_error: k.last_error || null };
+    });
+    sendJson2(res, 200, { keeper_enabled: process.env.VOKE_FARM_KEEPER === "1", renew_ahead_min: Math.round(RENEW_AHEAD / 60), min_alive: Number(process.env.VOKE_MIN_ALIVE || 3), last_cycle_at: keeperState.lastCycleAt, last_renewal_at: keeperState.lastRenewalAt, accounts: entries });
+  }],
   ["/admin/api/usage/models", "GET", (req, res) => sendJson2(res, 200, Object.entries(modelUsage).map(([model, v]) => ({ model, requests: v.requests })).sort((a, b) => b.requests - a.requests))],
   ["/admin/api/models", "GET", async (req, res) => {
     try { sendJson2(res, 200, await getModels()); }
@@ -2195,6 +2242,7 @@ function seedFromEnv() {
   }
   if (!Array.isArray(list)) return;
   const keys = loadStore();
+  if (keys.length) return;
   let added = 0;
   for (const item of list) {
     const email = String((item && item.email) || "").trim();
@@ -2222,7 +2270,7 @@ var server = import_node_http.default.createServer(async (req, res) => {
         const usage = req.__publicUsage || (req.__publicStream && res.statusCode === 200
           ? { prompt_tokens: 0, completion_tokens: Math.max(0, Math.floor((res.bytesSent || 0) / 4)) }
           : null);
-        bumpPublicUsage(req.__publicUser, res.statusCode, usage);
+        bumpPublicUsage(req.__publicUser, res.statusCode, usage, req.__model);
       }
     });
   }
@@ -2245,6 +2293,7 @@ var server = import_node_http.default.createServer(async (req, res) => {
         }
       }
       if (owner) {
+        if (owner.banned) return sendJson2(res, 403, { error: { message: "Conta banida", type: "banned" } });
         const limited = publicRateCheck(owner);
         if (limited) return sendJson2(res, limited.status, { error: limited.error });
         req.__publicUser = owner;
