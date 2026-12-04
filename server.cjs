@@ -1567,8 +1567,103 @@ __name(loadUsersFile, "loadUsersFile");
 function saveUsersFile(list) {
   import_node_fs.default.mkdirSync(DATA_DIR, { recursive: true });
   import_node_fs.default.writeFileSync(import_node_path.default.join(DATA_DIR, "users.json"), JSON.stringify(list, null, 2));
+  gistSchedulePush();
 }
 __name(saveUsersFile, "saveUsersFile");
+const GIST_TOKEN = (process.env.VOKE_GIST_TOKEN || "").trim();
+const GIST_DESC = "vokeproxy-state";
+const hadLocalSessionSecret = import_node_fs.default.existsSync(import_node_path.default.join(DATA_DIR, "session_secret.txt"));
+let gistId = (process.env.VOKE_GIST_ID || "").trim();
+let gistRestored = false;
+let gistPushTimer = null;
+function ghApi(path, init = {}) {
+  return fetch("https://api.github.com" + path, {
+    ...init,
+    headers: { Authorization: "Bearer " + GIST_TOKEN, Accept: "application/vnd.github+json", "User-Agent": "vokeproxy-state", "Content-Type": "application/json", ...(init.headers || {}) },
+    signal: AbortSignal.timeout(2e4)
+  });
+}
+__name(ghApi, "ghApi");
+async function gistEnsureId() {
+  if (gistId) return gistId;
+  const meR = await ghApi("/user");
+  if (!meR.ok) throw new Error("auth: HTTP " + meR.status);
+  const me = await meR.json();
+  const listR = await ghApi(`/users/${me.login}/gists?per_page=100`);
+  const list = listR.ok ? await listR.json() : [];
+  const hit = Array.isArray(list) && list.find((g) => g.description === GIST_DESC);
+  if (hit) gistId = hit.id;
+  else {
+    const mkR = await ghApi("/gists", { method: "POST", body: JSON.stringify({ description: GIST_DESC, public: false, files: { "users.json": { content: "[]" }, "session_secret.txt": { content: "" } } }) });
+    if (!mkR.ok) throw new Error("criar gist: HTTP " + mkR.status);
+    gistId = (await mkR.json()).id;
+    log(`state backup: novo gist criado (${gistId}) — defina VOKE_GIST_ID=${gistId} no Render para fixar`);
+  }
+  return gistId;
+}
+__name(gistEnsureId, "gistEnsureId");
+async function gistRestore() {
+  if (!GIST_TOKEN) { gistRestored = true; return; }
+  try {
+    await gistEnsureId();
+    const r = await ghApi("/gists/" + gistId);
+    if (!r.ok) throw new Error("ler gist: HTTP " + r.status);
+    const g = await r.json();
+    const secretVal = g.files?.["session_secret.txt"]?.content;
+    if (!hadLocalSessionSecret && secretVal) {
+      import_node_fs.default.mkdirSync(DATA_DIR, { recursive: true });
+      import_node_fs.default.writeFileSync(import_node_path.default.join(DATA_DIR, "session_secret.txt"), secretVal);
+      sessionSecret = secretVal;
+      log("state backup: segredo de sessao restaurado (tokens antigos seguem validos)");
+    }
+    let remote = [];
+    try { remote = JSON.parse(g.files?.["users.json"]?.content || "[]"); } catch {}
+    if (Array.isArray(remote) && remote.length) {
+      const byEmail = new Map(publicUsers.map((u) => [u.email, u]));
+      let added = 0;
+      for (const ru of remote) if (ru?.email && !byEmail.has(ru.email)) { byEmail.set(ru.email, ru); added++; }
+      if (added) {
+        publicUsers = [...byEmail.values()];
+        rebuildPublicIndex();
+        saveUsersFile(publicUsers);
+        log(`state backup: ${added} conta(s) restaurada(s) do gist`);
+      }
+    }
+  } catch (e) {
+    log(`state backup: restore falhou: ${e.message}`);
+  } finally {
+    gistRestored = true;
+  }
+}
+__name(gistRestore, "gistRestore");
+function gistSchedulePush() {
+  if (!GIST_TOKEN || gistPushTimer) return;
+  gistPushTimer = setTimeout(() => {
+    gistPushTimer = null;
+    gistPush().catch((e) => log(`state backup: push falhou: ${e.message}`));
+  }, 4e3);
+  gistPushTimer.unref?.();
+}
+__name(gistSchedulePush, "gistSchedulePush");
+async function gistPush() {
+  if (!GIST_TOKEN) return;
+  if (!gistRestored) { gistSchedulePush(); return; }
+  await gistEnsureId();
+  const infoR = await ghApi("/gists/" + gistId);
+  if (!infoR.ok) throw new Error("info gist: HTTP " + infoR.status);
+  const info = await infoR.json();
+  const files = {};
+  for (const name of ["users.json", "session_secret.txt"]) {
+    const f = import_node_path.default.join(DATA_DIR, name);
+    if (!import_node_fs.default.existsSync(f)) continue;
+    files[name] = { content: import_node_fs.default.readFileSync(f, "utf8") };
+    if (info.files?.[name]?.sha) files[name].sha = info.files[name].sha;
+  }
+  if (!Object.keys(files).length) return;
+  const r = await ghApi("/gists/" + gistId, { method: "PATCH", body: JSON.stringify({ files }) });
+  if (!r.ok) throw new Error("patch gist: HTTP " + r.status);
+}
+__name(gistPush, "gistPush");
 function todayUTC() {
   return new Date().toISOString().slice(0, 10);
 }
@@ -2408,6 +2503,7 @@ if (process.env.VOKE_PARENT_PID) {
   });
 }
 server.listen(PORT, process.env.VOKE_BIND || "127.0.0.1", async () => {
+  await gistRestore();
   ensureAdminPassword();
   seedFromEnv();
   const selfUrl = (process.env.VOKE_SELF_URL || "").replace(/\/$/, "");
