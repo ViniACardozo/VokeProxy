@@ -2177,7 +2177,14 @@ var ADMIN_ROUTES = [
   }]
 ];
 function seedFromEnv() {
-  const raw = process.env.VOKE_FARM_CREDENTIALS;
+  let raw = process.env.VOKE_FARM_CREDENTIALS;
+  if (!raw) {
+    try {
+      const f = import_node_path.default.join(ROOT, "farm_seed.json");
+      if (import_node_fs.default.existsSync(f)) raw = import_node_fs.default.readFileSync(f, "utf8");
+    } catch {
+    }
+  }
   if (!raw) return;
   let list;
   try {
