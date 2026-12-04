@@ -9,7 +9,8 @@
 <style>
 :root{--bg:#18181b;--surface:#202023;--surface2:#29292e;--border:#303035;--text:#dfdfe5;--muted:#8b8b97;--accent:#b4a0ff;--accent2:#c8b0f3;--green:#79d4b0;--red:#f48a97;--yellow:#dfbf7b;--cyan:#a7bde9;--font:"Segoe UI",system-ui,sans-serif;--mono:Consolas,"Cascadia Code",monospace;color-scheme:dark}
 *{margin:0;padding:0;box-sizing:border-box}
-body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:100vh;font-size:14px}
+html,body{height:100%}
+body{background:var(--bg);color:var(--text);font-family:var(--font);height:100%;overflow:hidden;font-size:14px}
 a{color:inherit;text-decoration:none}
 button,input,textarea,select{font:inherit}
 button{cursor:pointer;white-space:nowrap}
@@ -120,33 +121,45 @@ footer{border-top:1px solid var(--border);padding:18px 20px;text-align:center;co
 .tabs a{color:var(--muted);text-decoration:none;font-size:13px;font-weight:500;padding:8px 14px;border-radius:8px 8px 0 0;border:1px solid transparent;border-bottom:none}
 .tabs a:hover{color:var(--text);background:var(--surface)}
 .tabs a.active{color:var(--text);background:var(--surface);border-color:var(--border)}
+.shell{display:flex;height:100%;overflow:hidden}
+.side{width:230px;min-width:230px;border-right:1px solid var(--border);background:var(--surface);display:flex;flex-direction:column;padding:16px 12px;gap:16px}
+.brand{display:flex;align-items:center;gap:9px;color:var(--text);text-decoration:none;font-weight:600;font-size:15px;padding:2px 6px}
+.brand img{width:26px;height:26px}
+.snav{display:flex;flex-direction:column;gap:4px}
+.sbtn{display:flex;align-items:center;gap:10px;width:100%;background:none;border:none;color:var(--muted);padding:9px 12px;border-radius:8px;cursor:pointer;font-size:13px;font-weight:500;text-align:left}
+.sbtn:hover{color:var(--text);background:var(--surface2)}
+.sbtn.active{color:var(--text);background:var(--surface2)}
+.sbtn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.side-foot{margin-top:auto;display:flex;flex-direction:column;gap:10px;padding:0 2px}
+.col{display:flex;flex-direction:column}
+.content{flex:1;overflow-y:auto;display:flex;flex-direction:column;min-width:0}
+@media(max-width:760px){.side{width:58px;min-width:58px;padding:14px 6px}.side .brand span,.sbtn .lbl,.side-foot .sub{display:none}.sbtn{justify-content:center}}
 </style>
 </head>
 <body>
-<header>
-  <div class="hwrap">
+<div class="shell">
+  <aside class="side">
     <a class="brand" href="#/"><img src="/admin/voke-logo.png" alt="Voke"><span>VokeProxy</span></a>
-    <div class="row" style="gap:10px">
+    <nav class="snav hidden" id="side-nav" aria-label="Navegação">
+      <button class="sbtn" data-sview="keys" onclick="location.hash='#/keys'" title="Chaves"><svg viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 8.3-8.3m-3 3 2.5 2.5M13.5 9.5l2.5 2.5"/></svg><span class="lbl">Chaves</span></button>
+      <button class="sbtn" data-sview="playground" onclick="location.hash='#/playground'" title="Playground"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span class="lbl">Playground</span></button>
+      <button class="sbtn" data-sview="integration" onclick="location.hash='#/integration'" title="Integração"><svg viewBox="0 0 24 24"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg><span class="lbl">Integração</span></button>
+      <button class="sbtn" data-sview="usage" onclick="location.hash='#/usage'" title="Uso"><svg viewBox="0 0 24 24"><path d="M12 20V10M18 20V4M6 20v-4"/></svg><span class="lbl">Uso</span></button>
+    </nav>
+    <div class="side-foot">
       <span class="pill" id="pill"><span class="dot"></span><span id="pill-text">verificando⬦</span></span>
-      <span id="nav-loggedout" class="row" style="gap:8px">
+      <span id="nav-loggedout" class="col" style="gap:8px">
         <button class="btn" onclick="location.hash='#/login'">Entrar</button>
         <button class="btn primary" onclick="location.hash='#/register'">Criar conta grátis</button>
       </span>
-      <span id="nav-logged" class="hidden row" style="gap:8px">
+      <span id="nav-logged" class="hidden col" style="gap:8px">
         <span class="sub mono" id="who"></span>
         <button class="btn" onclick="logout()">Sair</button>
       </span>
     </div>
-  </div>
-</header>
-
+  </aside>
+  <div class="content">
 <div class="main">
-  <nav class="tabs hidden" id="dash-tabs">
-    <a href="#/keys" data-tab="keys">Chaves</a>
-    <a href="#/playground" data-tab="playground">Playground</a>
-    <a href="#/integration" data-tab="integration">Integração</a>
-    <a href="#/usage" data-tab="usage">Uso</a>
-  </nav>
   <!-- LANDING -->
   <section id="view-landing" class="hidden">
     <div class="hero">
@@ -288,6 +301,8 @@ footer{border-top:1px solid var(--border);padding:18px 20px;text-align:center;co
 </div>
 
 <footer>Desenvolvido por V1ncz</footer>
+</div>
+</div>
 <div class="toast hidden" id="toast" role="status"></div>
 
 <script>
@@ -670,10 +685,9 @@ function show(view) {
   const logged = view !== "landing" && view !== "auth";
   document.getElementById("nav-loggedout").classList.toggle("hidden", logged);
   document.getElementById("nav-logged").classList.toggle("hidden", !logged);
-  const tabs = document.getElementById("dash-tabs");
   const inDash = ["keys", "playground", "integration", "usage"].includes(view);
-  tabs.classList.toggle("hidden", !inDash);
-  tabs.querySelectorAll("a").forEach(a => a.classList.toggle("active", a.dataset.tab === view));
+  document.getElementById("side-nav").classList.toggle("hidden", !inDash);
+  document.querySelectorAll(".sbtn").forEach(b => b.classList.toggle("active", b.dataset.sview === view));
 }
 function route() {
   const h = (location.hash || "#/").replace(/^#/, "");
