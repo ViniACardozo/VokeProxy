@@ -114,6 +114,7 @@ function loadStore() {
 function saveStore(keys) {
   import_node_fs2.default.mkdirSync(import_node_path3.default.dirname(STORE), { recursive: true });
   import_node_fs2.default.writeFileSync(STORE, JSON.stringify(keys, null, 2));
+  gistSchedulePush();
 }
 function parseExpiry(iso) {
   if (!iso) return null;
@@ -1572,7 +1573,13 @@ function saveUsersFile(list) {
 __name(saveUsersFile, "saveUsersFile");
 const GIST_TOKEN = (process.env.VOKE_GIST_TOKEN || "").trim();
 const GIST_DESC = "vokeproxy-state";
-const hadLocalSessionSecret = import_node_fs.default.existsSync(import_node_path.default.join(DATA_DIR, "session_secret.txt"));
+const FARM_STATE_PATH = process.env.VOKE_KEYS_FILE || import_node_path.default.join(DATA_DIR, "farm_keys.json");
+const ADMIN_SECRET_PATH = import_node_path.default.join(DATA_DIR, "admin_secret.txt");
+const SESSION_SECRET_PATH = import_node_path.default.join(DATA_DIR, "session_secret.txt");
+const USERS_PATH = import_node_path.default.join(DATA_DIR, "users.json");
+const hadLocalSessionSecret = import_node_fs.default.existsSync(SESSION_SECRET_PATH);
+const hadLocalFarmKeys = import_node_fs.default.existsSync(FARM_STATE_PATH);
+const hadLocalAdminSecret = import_node_fs.default.existsSync(ADMIN_SECRET_PATH);
 let gistId = (process.env.VOKE_GIST_ID || "").trim();
 let gistRestored = false;
 let gistPushTimer = null;
@@ -1594,7 +1601,7 @@ async function gistEnsureId() {
   const hit = Array.isArray(list) && list.find((g) => g.description === GIST_DESC);
   if (hit) gistId = hit.id;
   else {
-    const mkR = await ghApi("/gists", { method: "POST", body: JSON.stringify({ description: GIST_DESC, public: false, files: { "users.json": { content: "[]" }, "session_secret.txt": { content: "" } } }) });
+    const mkR = await ghApi("/gists", { method: "POST", body: JSON.stringify({ description: GIST_DESC, public: false, files: { "users.json": { content: "[]" }, "session_secret.txt": { content: "" }, "farm_keys.json": { content: "[]" }, "admin_secret.txt": { content: "" } } }) });
     if (!mkR.ok) throw new Error("criar gist: HTTP " + mkR.status);
     gistId = (await mkR.json()).id;
     log(`state backup: novo gist criado (${gistId}) — defina VOKE_GIST_ID=${gistId} no Render para fixar`);
@@ -1612,9 +1619,26 @@ async function gistRestore() {
     const secretVal = g.files?.["session_secret.txt"]?.content;
     if (!hadLocalSessionSecret && secretVal) {
       import_node_fs.default.mkdirSync(DATA_DIR, { recursive: true });
-      import_node_fs.default.writeFileSync(import_node_path.default.join(DATA_DIR, "session_secret.txt"), secretVal);
+      import_node_fs.default.writeFileSync(SESSION_SECRET_PATH, secretVal);
       sessionSecret = secretVal;
       log("state backup: segredo de sessao restaurado (tokens antigos seguem validos)");
+    }
+    if (!hadLocalAdminSecret) {
+      const adminVal = g.files?.["admin_secret.txt"]?.content;
+      if (adminVal && adminVal.trim()) {
+        import_node_fs.default.mkdirSync(DATA_DIR, { recursive: true });
+        import_node_fs.default.writeFileSync(ADMIN_SECRET_PATH, adminVal);
+        log("state backup: senha do painel restaurada");
+      }
+    }
+    if (!hadLocalFarmKeys) {
+      let farm = [];
+      try { farm = JSON.parse(g.files?.["farm_keys.json"]?.content || "[]"); } catch {}
+      if (Array.isArray(farm) && farm.length) {
+        import_node_fs.default.mkdirSync(import_node_path.default.dirname(FARM_STATE_PATH), { recursive: true });
+        import_node_fs.default.writeFileSync(FARM_STATE_PATH, JSON.stringify(farm, null, 2));
+        log(`state backup: farm restaurada (${farm.length} conta(s) de provedor)`);
+      }
     }
     let remote = [];
     try { remote = JSON.parse(g.files?.["users.json"]?.content || "[]"); } catch {}
@@ -1653,10 +1677,10 @@ async function gistPush() {
   if (!infoR.ok) throw new Error("info gist: HTTP " + infoR.status);
   const info = await infoR.json();
   const files = {};
-  for (const name of ["users.json", "session_secret.txt"]) {
-    const f = import_node_path.default.join(DATA_DIR, name);
-    if (!import_node_fs.default.existsSync(f)) continue;
-    files[name] = { content: import_node_fs.default.readFileSync(f, "utf8") };
+  const candidates = [["users.json", USERS_PATH], ["session_secret.txt", SESSION_SECRET_PATH], ["farm_keys.json", FARM_STATE_PATH], ["admin_secret.txt", ADMIN_SECRET_PATH]];
+  for (const [name, p] of candidates) {
+    if (!import_node_fs.default.existsSync(p)) continue;
+    files[name] = { content: import_node_fs.default.readFileSync(p, "utf8") };
     if (info.files?.[name]?.sha) files[name].sha = info.files[name].sha;
   }
   if (!Object.keys(files).length) return;
