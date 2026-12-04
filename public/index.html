@@ -116,6 +116,10 @@ textarea#prompt:focus{border-color:var(--accent)}
 .cfg .card{padding:13px 15px}
 .cfg label span{float:right;color:var(--text);font-family:var(--mono)}
 footer{border-top:1px solid var(--border);padding:18px 20px;text-align:center;color:var(--muted);font-size:11.5px}
+.tabs{display:flex;gap:6px;padding:14px 20px 0;border-bottom:1px solid var(--border)}
+.tabs a{color:var(--muted);text-decoration:none;font-size:13px;font-weight:500;padding:8px 14px;border-radius:8px 8px 0 0;border:1px solid transparent;border-bottom:none}
+.tabs a:hover{color:var(--text);background:var(--surface)}
+.tabs a.active{color:var(--text);background:var(--surface);border-color:var(--border)}
 </style>
 </head>
 <body>
@@ -125,7 +129,6 @@ footer{border-top:1px solid var(--border);padding:18px 20px;text-align:center;co
     <div class="row" style="gap:10px">
       <span class="pill" id="pill"><span class="dot"></span><span id="pill-text">verificando⬦</span></span>
       <span id="nav-loggedout" class="row" style="gap:8px">
-        <a class="btn" href="/v1nczz">Painel</a>
         <button class="btn" onclick="location.hash='#/login'">Entrar</button>
         <button class="btn primary" onclick="location.hash='#/register'">Criar conta grátis</button>
       </span>
@@ -138,6 +141,12 @@ footer{border-top:1px solid var(--border);padding:18px 20px;text-align:center;co
 </header>
 
 <div class="main">
+  <nav class="tabs hidden" id="dash-tabs">
+    <a href="#/keys" data-tab="keys">Chaves</a>
+    <a href="#/playground" data-tab="playground">Playground</a>
+    <a href="#/integration" data-tab="integration">Integração</a>
+    <a href="#/usage" data-tab="usage">Uso</a>
+  </nav>
   <!-- LANDING -->
   <section id="view-landing" class="hidden">
     <div class="hero">
@@ -219,7 +228,12 @@ footer{border-top:1px solid var(--border);padding:18px 20px;text-align:center;co
 
   <!-- DASH: PLAYGROUND -->
   <section id="view-playground" class="hidden">
-    <div class="pg">
+    <div class="card hidden" id="pg-nokey" style="margin:14px 0">
+      <h3>Crie uma chave para usar o playground</h3>
+      <p class="sub">O playground conversa usando a sua API key. Gere uma na aba Chaves e volte aqui.</p>
+      <button class="btn primary" onclick="location.hash='#/keys'">Criar chave agora</button>
+    </div>
+    <div class="pg" id="pg-main">
       <div class="cfg">
         <div class="card"><label>Modelo</label><select id="pg-model" aria-label="Modelo"></select></div>
         <div class="card"><label>Temperature <span id="temp-v">0.7</span></label><input type="range" id="pg-temp" min="0" max="2" step="0.1" value="0.7" style="width:100%" oninput="document.getElementById('temp-v').textContent=this.value"></div>
@@ -273,7 +287,7 @@ footer{border-top:1px solid var(--border);padding:18px 20px;text-align:center;co
   </section>
 </div>
 
-<footer>VokeProxy — proxy 24/7 · <span id="foot-status">—</span> · painel do operador: <a href="/v1nczz" style="color:var(--accent)">/v1nczz</a></footer>
+<footer>Desenvolvido por V1ncz</footer>
 <div class="toast hidden" id="toast" role="status"></div>
 
 <script>
@@ -313,11 +327,9 @@ async function loadStatus() {
     const r = await fetch(API + "/api/public/health", { cache: "no-store" });
     if (!r.ok) throw new Error("health " + r.status);
     document.getElementById("st-status").textContent = "Operacional";
-    document.getElementById("foot-status").textContent = "operacional";
     setPill(true, "online");
   } catch {
     document.getElementById("st-status").textContent = "Indisponível";
-    document.getElementById("foot-status").textContent = "indisponível";
     setPill(false, "offline");
   }
 }
@@ -413,6 +425,10 @@ async function loadKeys() {
   sel.innerHTML = ME.keys.map(k => `<option value="${k.key}">${escapeHtml(k.key.slice(0, 14) + "⬦" + k.key.slice(-4))}</option>`).join("");
   if ([...sel.options].some(o => o.value === active)) sel.value = active;
   else if (sel.options.length) sel.selectedIndex = sel.options.length - 1;
+  const hasKeys = ME.keys.length > 0;
+  document.getElementById("pg-nokey").classList.toggle("hidden", hasKeys);
+  document.getElementById("pg-main").classList.toggle("hidden", !hasKeys);
+  document.getElementById("chat-status").textContent = hasKeys ? "Escolha um modelo para começar" : "Crie uma chave para liberar o playground.";
   document.getElementById("int-key").textContent = sel.value || "(sem chave)";
   renderSnippets();
 }
@@ -654,6 +670,10 @@ function show(view) {
   const logged = view !== "landing" && view !== "auth";
   document.getElementById("nav-loggedout").classList.toggle("hidden", logged);
   document.getElementById("nav-logged").classList.toggle("hidden", !logged);
+  const tabs = document.getElementById("dash-tabs");
+  const inDash = ["keys", "playground", "integration", "usage"].includes(view);
+  tabs.classList.toggle("hidden", !inDash);
+  tabs.querySelectorAll("a").forEach(a => a.classList.toggle("active", a.dataset.tab === view));
 }
 function route() {
   const h = (location.hash || "#/").replace(/^#/, "");

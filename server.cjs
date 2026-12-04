@@ -1617,13 +1617,7 @@ function verifyToken(token) {
 __name(verifyToken, "verifyToken");
 function newApiKey(user) {
   const kid = "k_" + import_node_crypto.default.randomBytes(6).toString("hex");
-  let key;
-  if (STATE_SECRET) {
-    const payload = Buffer.from(JSON.stringify({ u: user.id, k: kid, i: Date.now() })).toString("base64url");
-    key = "vk_live_" + payload + "." + import_node_crypto.default.createHmac("sha256", STATE_SECRET).update(payload).digest("base64url");
-  } else {
-    key = "vk_live_" + import_node_crypto.default.randomBytes(24).toString("hex");
-  }
+  const key = "vk_live_" + import_node_crypto.default.randomBytes(18).toString("base64url");
   return { id: kid, key, created: Date.now() };
 }
 __name(newApiKey, "newApiKey");
