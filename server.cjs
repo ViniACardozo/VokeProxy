@@ -2375,12 +2375,6 @@ server.listen(PORT, process.env.VOKE_BIND || "127.0.0.1", async () => {
     }, 3e5);
     log(`auto-ping ativo: ${selfUrl}/health`);
   }
-  if (process.env.VOKE_RECOVER_FARM === "1") {
-    setTimeout(() => recoverFarm(pushEvent).catch((e) => log(`recovery: ${e.message}`)), 6e4);
-    setInterval(() => recoverFarm(pushEvent).catch(() => {
-    }), 18e5);
-    log("recovery farm ativo");
-  }
   log(`VokeProxy em http://127.0.0.1:${PORT}/v1 | painel: http://127.0.0.1:${PORT}/v1nczz`);
   log(`chaves de acesso: data/admin_secret.txt`);
   const bootStore = loadStore();
