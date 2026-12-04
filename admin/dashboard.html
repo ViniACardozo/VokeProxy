@@ -196,7 +196,7 @@ html,body{height:100%;overflow:hidden;font-size:13px;line-height:1.5}body{displa
 
   <!-- CONTAS -->
   <div id="view-accounts" class="hidden">
-    <div class="page-heading"><div><div class="eyebrow">CREDENCIAIS DO PROVEDOR</div><h1>Contas conectadas<span>.</span></h1><p>Gerencie suas API keys. As chaves de teste expiram em 3h; renove manualmente ou deixe o keeper renovar sozinho.</p></div><span class="badge-count" id="accounts-count">0 credenciais</span><button class="btn primary" id="refresh-all" onclick="refreshAllAccounts()"><svg class="icon"><use href="#i-arrow"/></svg>Renovar todas (3h)</button></div>
+    <div class="page-heading"><div><div class="eyebrow">CREDENCIAIS DO PROVEDOR</div><h1>Contas conectadas<span>.</span></h1><p>Salve suas contas (email + senha) e o proxy cria e renova as chaves de 3h sozinho; ou cole uma API key já pronta.</p></div><span class="badge-count" id="accounts-count">0 credenciais</span><button class="btn primary" id="refresh-all" onclick="refreshAllAccounts()"><svg class="icon"><use href="#i-arrow"/></svg>Renovar todas (3h)</button></div>
     <div class="section">
       <form class="card" style="margin-bottom:16px" onsubmit="event.preventDefault();addAccount()">
         <div class="grid cols-2" style="margin-bottom:12px">
@@ -206,14 +206,15 @@ html,body{height:100%;overflow:hidden;font-size:13px;line-height:1.5}body{displa
         <button class="btn primary" id="add-account" type="submit">Adicionar credencial</button>
         <span class="sub" id="account-feedback" role="status"></span>
       </form>
-      <form class="card" style="margin-bottom:16px" onsubmit="event.preventDefault();generateAccounts()">
-        <div class="card-heading" style="margin-bottom:10px"><h2>Gerar contas automaticamente</h2></div>
-        <p class="note" style="margin:0 0 12px">Sem nenhuma credencial? O proxy cria contas de teste (email temporário + confirmação), cada uma com chave válida por 3h. Prefira gerar poucas por vez.</p>
-        <div class="row">
-          <label style="max-width:160px">Quantidade de contas<input type="number" id="generate-count" min="1" max="50" value="3" required></label>
-          <button class="btn primary" id="generate-accounts" type="submit">Gerar contas</button>
+      <form class="card" style="margin-bottom:16px" onsubmit="event.preventDefault();addCredAccount()">
+        <div class="card-heading" style="margin-bottom:10px"><h2>Adicionar conta (email + senha)</h2></div>
+        <p class="note" style="margin:0 0 12px">Salve suas contas do provedor. O proxy entra na conta, cria a chave de teste se faltar e renova sozinho antes de expirar — sem criar contas no automático.</p>
+        <div class="grid cols-2" style="margin-bottom:12px">
+          <label>Email da conta<input type="text" id="cred-email" maxlength="254" placeholder="conta@gmail.com" autocomplete="off" required></label>
+          <label>Senha da conta<input type="password" id="cred-password" maxlength="200" placeholder="Senha da conta no provedor" autocomplete="current-password" required></label>
         </div>
-        <span class="sub" id="generate-feedback" role="status"></span>
+        <button class="btn primary" id="cred-add" type="submit">Salvar conta</button>
+        <span class="sub" id="cred-feedback" role="status"></span>
       </form>
       <div class="card" style="padding:0;overflow:auto"><table id="accounts-table"><thead><tr><th>Email</th><th>Senha</th><th>Key</th><th>Expira em</th><th>Status</th><th></th></tr></thead><tbody></tbody></table></div>
     </div>
@@ -528,37 +529,27 @@ async function addAccount() {
   } catch (error) { feedback.textContent = error.message; }
   finally { button.disabled = false; }
 }
-async function generateAccounts() {
-  const button = document.getElementById("generate-accounts");
-  const feedback = document.getElementById("generate-feedback");
-  const count = parseInt(document.getElementById("generate-count").value, 10);
-  if (!Number.isFinite(count) || count < 1 || count > 50) { feedback.textContent = "Escolha entre 1 e 50 contas."; return; }
+async function addCredAccount() {
+  const button = document.getElementById("cred-add");
+  const feedback = document.getElementById("cred-feedback");
+  const email = document.getElementById("cred-email").value.trim();
+  const password = document.getElementById("cred-password").value;
+  if (!email || password.length < 6) { feedback.textContent = "Informe o email e a senha (mínimo 6 caracteres)."; return; }
   button.disabled = true;
-  feedback.textContent = `Gerando ${count} conta(s)... isso pode levar alguns minutos.`;
+  feedback.textContent = "Entrando na conta, criando/renovando a chave...";
   try {
-    const response = await fetch(API + "/admin/api/accounts/generate", {
+    const response = await fetch(API + "/admin/api/accounts/credentials", {
       method: "POST", headers: authHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify({ count })
+      body: JSON.stringify({ email, password })
     });
     const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(result.error || "Falha ao iniciar a geração");
-    const started = Date.now();
-    for (;;) {
-      if (Date.now() - started > 30 * 60 * 1000) { feedback.textContent = "Ainda em andamento; acompanhe a lista de credenciais abaixo."; break; }
-      await new Promise(r => setTimeout(r, 4000));
-      const events = await fetch(API + "/admin/api/events", { headers: authHeaders() }).then(r => r.json()).catch(() => []);
-      if (!Array.isArray(events)) continue;
-      const ok = events.filter(e => e.type === "provision_ok").length;
-      const fail = events.filter(e => e.type === "provision_fail").length;
-      const finished = events.find(e => e.type === "generate_done" || e.type === "generate_fail");
-      feedback.textContent = `Gerando... ${ok} criada(s), ${fail} falha(s).`;
-      await Promise.all([loadAccounts(), loadOverview()]);
-      if (finished) {
-        if (finished.type === "generate_fail") throw new Error(finished.error || "Geração interrompida");
-        feedback.textContent = `Geração concluída: ${ok} conta(s) criada(s).`;
-        break;
-      }
-    }
+    if (!response.ok) throw new Error(result.error || "Falha ao salvar conta");
+    const r = (result.results || [])[0] || {};
+    if (!r.ok) throw new Error(r.error || "Falha ao salvar conta");
+    const exp = r.expires_at ? " até " + new Date(r.expires_at).toLocaleString() : "";
+    feedback.textContent = r.action === "criada" ? "Conta salva. Chave criada" + exp + "." : "Conta salva. Chave existente mantida" + exp + ".";
+    document.getElementById("cred-email").value = "";
+    document.getElementById("cred-password").value = "";
     await Promise.all([loadAccounts(), loadOverview()]);
     bootModels();
   } catch (error) { feedback.textContent = error.message; }

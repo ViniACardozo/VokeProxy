@@ -95,6 +95,7 @@ __export(voke_farm_exports, {
   log: () => log2,
   parseExpiry: () => parseExpiry,
   provision: () => provision,
+  provisionFromCredentials: () => provisionFromCredentials,
   provisionOne: () => provisionOne,
   refreshAll: () => refreshAll,
   refreshKey: () => refreshKey,
@@ -145,6 +146,7 @@ async function cfClose() {
 }
 var xvfbStarted = false;
 async function ensureDisplay() {
+  if (process.platform === "win32") return;
   if (process.env.DISPLAY || xvfbStarted) return;
   xvfbStarted = true;
   try {
@@ -157,15 +159,37 @@ async function ensureDisplay() {
     log2(`xvfb falhou: ${e.message}`);
   }
 }
+function systemChromiumPath() {
+  if (process.env.VOKE_CHROMIUM_PATH) return process.env.VOKE_CHROMIUM_PATH;
+  if (process.platform !== "win32") return null;
+  const fs = require("node:fs");
+  const candidates = [
+    process.env["PROGRAMFILES(X86)"] + "\\Microsoft\\Edge\\Application\\msedge.exe",
+    process.env.PROGRAMFILES + "\\Microsoft\\Edge\\Application\\msedge.exe",
+    process.env.PROGRAMFILES + "\\Google\\Chrome\\Application\\chrome.exe",
+    process.env["PROGRAMFILES(X86)"] + "\\Google\\Chrome\\Application\\chrome.exe",
+    process.env.LOCALAPPDATA + "\\Google\\Chrome\\Application\\chrome.exe"
+  ];
+  for (const c of candidates) {
+    try {
+      if (c && fs.existsSync(c)) return c;
+    } catch {
+    }
+  }
+  return null;
+}
 async function cfSolve() {
   await ensureDisplay();
   const { chromium: pw } = require("playwright-core");
-  const mod = require("@sparticuz/chromium");
-  const sparticuz = mod.default || mod;
-  const executablePath = await sparticuz.executablePath();
+  let executablePath = systemChromiumPath();
+  if (!executablePath) {
+    const mod = require("@sparticuz/chromium");
+    const sparticuz = mod.default || mod;
+    executablePath = await sparticuz.executablePath();
+  }
   const browser = await pw.launch({
     executablePath,
-    headless: false,
+    headless: process.env.VOKE_HEADLESS_BROWSER === "1",
     args: ["--no-sandbox", "--disable-dev-shm-usage", "--disable-blink-features=AutomationControlled", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
   });
   const context = await browser.newContext({ userAgent: CF_UA, viewport: { width: 1280, height: 800 }, locale: "pt-BR" });
@@ -226,7 +250,27 @@ async function cfEnsure() {
   return cfState.busy;
 }
 async function cfFetch(url, opts = {}, retried = false) {
-  await cfEnsure();
+  if (/^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])/i.test(url)) {
+    const headers = { ...(opts.headers || {}) };
+    return fetch(url, { ...opts, headers, signal: opts.signal || AbortSignal.timeout(24e4) });
+  }
+  let browserOk = true;
+  try {
+    await cfEnsure();
+  } catch (e) {
+    browserOk = false;
+    log2(`browser indisponivel (${String(e.message || e).slice(0, 120)}); usando fetch direto`);
+  }
+  if (!browserOk) {
+    const headers = { "User-Agent": UA, ...(opts.headers || {}) };
+    try {
+      return await fetch(url, { ...opts, headers, signal: opts.signal || AbortSignal.timeout(24e4) });
+    } catch (e) {
+      if (retried) throw e;
+      cfState.at = 0;
+      return cfFetch(url, opts, true);
+    }
+  }
   const run = async () => {
     const headers = { ...(opts.headers || {}) };
     delete headers["User-Agent"];
@@ -689,6 +733,65 @@ async function provisionOne() {
   }
   throw lastError || new Error("provision falhou");
 }
+async function provisionFromCredentials(email, password) {
+  let sbToken;
+  try {
+    sbToken = await supabaseLogin(email, password);
+  } catch (firstErr) {
+    if (String(firstErr.message || firstErr).includes("email_not_confirmed")) {
+      throw new Error(`${firstErr.message} — clique no link de confirmacao na caixa de entrada; o proxy cria/renova a chave sozinho depois`);
+    }
+    let signupErr = null;
+    try {
+      await supabaseSignup(email, password);
+    } catch (e) {
+      signupErr = e;
+    }
+    try {
+      sbToken = await supabaseLogin(email, password);
+    } catch (secondErr) {
+      const hint = signupErr
+        ? `signup falhou: ${signupErr.message}`
+        : "email ainda nao confirmado; clique no link de confirmacao na caixa de entrada e o proxy renova a chave sozinho";
+      throw new Error(`${secondErr.message} — ${hint}`);
+    }
+  }
+  const keys = await listServerKeys(sbToken);
+  const now = Date.now() / 1e3;
+  let found = null;
+  for (const k of keys) {
+    const ks = k.key || k.api_key || k.apiKey;
+    if (!ks) continue;
+    const e = parseExpiry(k.expires_at || k.expiry);
+    if (e == null || e > now) {
+      found = { key: ks, id: k.id, expires_at: k.expires_at || k.expiry || null };
+      break;
+    }
+  }
+  let action = "existente";
+  let claim = found;
+  if (!claim) {
+    action = "criada";
+    try {
+      claim = await claimTestKey(sbToken, email);
+    } catch {
+      for (const k of keys) {
+        try {
+          await deleteServerKey(sbToken, k.id);
+        } catch {
+        }
+      }
+      claim = await claimTestKey(sbToken, email);
+    }
+  }
+  const store = loadStore();
+  const idx = store.findIndex((k) => String(k.email || "").toLowerCase() === email.toLowerCase());
+  const entry = { email, password, key: claim.key, key_id: claim.id, expires_at: claim.expires_at, claimed_at: Date.now(), created: idx >= 0 ? store[idx].created || Date.now() : Date.now() };
+  if (idx >= 0) store[idx] = entry;
+  else store.push(entry);
+  saveStore(store);
+  return { ...entry, action };
+}
 async function refreshKey(entry) {
   const sbToken = await supabaseLogin(entry.email, entry.password);
   const keys = await listServerKeys(sbToken);
@@ -703,6 +806,18 @@ async function refreshKey(entry) {
   entry.key_id = key.id;
   entry.expires_at = key.expires_at;
   entry.claimed_at = Date.now();
+  return entry;
+}
+async function ensureEntryKey(entry) {
+  if (!entry.key || entry.dead) {
+    const out = await provisionFromCredentials(entry.email, entry.password);
+    entry.key = out.key;
+    entry.key_id = out.key_id;
+    entry.expires_at = out.expires_at;
+    entry.claimed_at = out.claimed_at;
+  } else {
+    await refreshKey(entry);
+  }
   return entry;
 }
 async function provision(n, onEvent = () => {
@@ -736,11 +851,12 @@ async function refreshAll(onEvent = () => {
     for (let i = 0; i < keys.length; i++) {
       onEvent({ type: "refresh_start", email: keys[i].email, index: i + 1, total: keys.length });
       try {
-        await refreshKey(keys[i]);
+        await ensureEntryKey(keys[i]);
         renewed++;
         keys[i].fail_count = 0;
         delete keys[i].last_error;
         delete keys[i].last_error_at;
+        delete keys[i].dead;
         saveStore(keys);
         onEvent({ type: "refresh_ok", email: keys[i].email, key: keys[i].key, expires_at: keys[i].expires_at });
       } catch (e) {
@@ -754,8 +870,8 @@ async function refreshAll(onEvent = () => {
       }
       if (i < keys.length - 1) await new Promise((r) => setTimeout(r, 1500));
     }
-    const alive = loadStore().filter((k) => !k.dead);
-    saveStore(alive);
+      const alive = loadStore().filter((k) => !k.dead || k.password);
+      saveStore(alive);
     alive.renewed = renewed;
     return alive;
   } finally {
@@ -791,7 +907,9 @@ var init_voke_farm = __esm({
     __name(listServerKeys, "listServerKeys");
     __name(deleteServerKey, "deleteServerKey");
     __name(provisionOne, "provisionOne");
+    __name(provisionFromCredentials, "provisionFromCredentials");
     __name(refreshKey, "refreshKey");
+    __name(ensureEntryKey, "ensureEntryKey");
     __name(provision, "provision");
     __name(refreshAll, "refreshAll");
   }
@@ -807,19 +925,19 @@ __export(keyring_exports, {
 async function keepFarmFed(ring2, minAlive, onEvent = () => {
 }) {
   for (; ; ) {
-    await new Promise((r) => setTimeout(r, KEEPER_INTERVAL_MS));
     try {
       const keys = loadStore();
       const now = Date.now() / 1e3;
       for (const entry of keys) {
         const exp = parseExpiry(entry.expires_at);
-        if (entry.dead || exp && exp - now < RENEW_AHEAD) {
-          if (entry.dead) continue;
+        if (entry.dead || !entry.key || (exp && exp - now < RENEW_AHEAD)) {
+          if (entry.dead && !entry.password) continue;
           try {
-            await refreshKey(entry);
+            await ensureEntryKey(entry);
             entry.fail_count = 0;
             delete entry.last_error;
             delete entry.last_error_at;
+            delete entry.dead;
             saveStore(keys);
             ring2.markRenewal();
             onEvent({ type: "renewal", email: entry.email, expires_at: entry.expires_at });
@@ -837,7 +955,7 @@ async function keepFarmFed(ring2, minAlive, onEvent = () => {
       }
       const dead = keys.filter((k) => k.dead);
       if (dead.length) {
-        saveStore(keys.filter((k) => !k.dead));
+        saveStore(keys.filter((k) => !k.dead || k.password));
         await provisionMissing(ring2, minAlive, onEvent);
       }
       if (ring2.alive().length < minAlive) {
@@ -847,6 +965,7 @@ async function keepFarmFed(ring2, minAlive, onEvent = () => {
       ring2.markError();
       log2(`keeper erro: ${e.message}`);
     }
+    await new Promise((r) => setTimeout(r, KEEPER_INTERVAL_MS));
   }
 }
 async function provisionMissing(ring2, minAlive, onEvent = () => {
@@ -855,12 +974,9 @@ async function provisionMissing(ring2, minAlive, onEvent = () => {
   provisioning = true;
   try {
     const alive = ring2.alive().length;
-    const deficit = minAlive - alive;
-    if (deficit > 0) {
-      onEvent({ type: "provision_batch", deficit });
-      log2(`farm baixa (${alive}/${minAlive}); provisionando ${deficit}...`);
-      const { provision: provision2 } = await Promise.resolve().then(() => (init_voke_farm(), voke_farm_exports));
-      await provision2(deficit, onEvent);
+    if (alive < minAlive) {
+      onEvent({ type: "provision_batch", deficit: minAlive - alive });
+      log2(`farm: ${alive} viva(s), minimo ${minAlive}; contas salvas renovam sozinhas — salve mais (email+senha) no painel para repor`);
     }
   } finally {
     provisioning = false;
@@ -1960,6 +2076,30 @@ var ADMIN_ROUTES = [
     pushEvent({ type: "account_added", email: email || "Credencial importada" });
     sendJson2(res, 201, { ok: true });
   }],
+  ["/admin/api/accounts/credentials", "POST", async (req, res) => {
+    const raw = JSON.parse(await readBody2(req) || "{}");
+    const list = Array.isArray(raw) ? raw : raw.accounts && Array.isArray(raw.accounts) ? raw.accounts : [{ email: raw.email, password: raw.password }];
+    if (!list.length || list.length > 20) return sendJson2(res, 400, { error: "Informe de 1 a 20 contas no formato {email, password}" });
+    const results = [];
+    for (const item of list) {
+      const email = String((item && item.email) || "").trim();
+      const password = String((item && item.password) || "");
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || password.length < 6 || password.length > 200) {
+        results.push({ email, ok: false, error: "Email invalido ou senha com menos de 6 caracteres" });
+        continue;
+      }
+      try {
+        const out = await provisionFromCredentials(email, password);
+        modelsCache = { data: null, at: 0 };
+        pushEvent({ type: "account_added", email: out.email, action: out.action });
+        results.push({ email, ok: true, action: out.action, key: out.key ? "..." + String(out.key).slice(-4) : null, expires_at: out.expires_at || null });
+      } catch (e) {
+        results.push({ email, ok: false, error: String(e.message || e) });
+      }
+      if (item !== list[list.length - 1]) await new Promise((r) => setTimeout(r, 1500));
+    }
+    sendJson2(res, 200, { ok: results.every((r) => r.ok), results });
+  }],
   ["/admin/api/accounts/:id", "DELETE", async (req, res) => {
     const keys = loadStore();
     const remaining = keys.filter((entry) => import_node_crypto.default.createHash("sha256").update(entry.key).digest("hex").slice(0, 16) !== req.params.id);
@@ -2036,6 +2176,33 @@ var ADMIN_ROUTES = [
     });
   }]
 ];
+function seedFromEnv() {
+  const raw = process.env.VOKE_FARM_CREDENTIALS;
+  if (!raw) return;
+  let list;
+  try {
+    list = JSON.parse(raw);
+  } catch {
+    log("VOKE_FARM_CREDENTIALS invalido (json esperado [{email,password}])");
+    return;
+  }
+  if (!Array.isArray(list)) return;
+  const keys = loadStore();
+  let added = 0;
+  for (const item of list) {
+    const email = String((item && item.email) || "").trim();
+    const password = String((item && item.password) || "");
+    if (!email || !password) continue;
+    if (keys.some((k) => String(k.email || "").toLowerCase() === email.toLowerCase())) continue;
+    keys.push({ email, password, key: "", key_id: null, expires_at: null, claimed_at: null, created: Date.now() });
+    added++;
+  }
+  if (added) {
+    saveStore(keys);
+    log(`farm semeadas do ambiente: ${added} conta(s) aguardando chave`);
+  }
+}
+__name(seedFromEnv, "seedFromEnv");
 var server = import_node_http.default.createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
   req.query = Object.fromEntries(url.searchParams);
@@ -2158,7 +2325,7 @@ var server = import_node_http.default.createServer(async (req, res) => {
       return res.end(html);
     }
     if (route === "/health") {
-      return sendJson2(res, 200, { status: "ok" });
+      return sendJson2(res, 200, { status: "ok", keys_alive: ring.alive().length });
     }
     if (route.startsWith("/assets/")) {
       const assetName = decodeURIComponent(route.slice("/assets/".length));
@@ -2192,6 +2359,7 @@ if (process.env.VOKE_PARENT_PID) {
 }
 server.listen(PORT, process.env.VOKE_BIND || "127.0.0.1", async () => {
   ensureAdminPassword();
+  seedFromEnv();
   const selfUrl = (process.env.VOKE_SELF_URL || "").replace(/\/$/, "");
   if (selfUrl) {
     setInterval(() => {
@@ -2208,8 +2376,14 @@ server.listen(PORT, process.env.VOKE_BIND || "127.0.0.1", async () => {
   }
   log(`VokeProxy em http://127.0.0.1:${PORT}/v1 | painel: http://127.0.0.1:${PORT}/v1nczz`);
   log(`chaves de acesso: data/admin_secret.txt`);
-  if (ring.alive().length === 0) log("farm vazia: nenhuma key viva em data/farm_keys.json");
-  else log(`farm: ${ring.alive().length} keys vivas`);
+  const bootStore = loadStore();
+  const bootWithKey = bootStore.filter((k) => !k.dead && k.key).length;
+  const bootWaiting = bootStore.filter((k) => !k.dead && !k.key).length;
+  if (bootWithKey === 0 && bootWaiting === 0) log("farm vazia: salve contas (email+senha) no painel");
+  else {
+    if (bootWithKey) log(`farm: ${bootWithKey} key(s) viva(s)`);
+    if (bootWaiting) log(`${bootWaiting} conta(s) aguardando chave; o keeper vai entrar e criar as chaves`);
+  }
   if (process.env.VOKE_FARM_KEEPER === "1") {
     keepFarmFed(ring, MIN_ALIVE, pushEvent).catch((e) => log(`keeper parou: ${e.message}`));
     log(`keeper de farm ativo (min_alive=${MIN_ALIVE})`);
