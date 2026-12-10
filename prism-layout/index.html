@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#07080f">
+  <meta name="description" content="VokeProxy — todos os modelos ativos do Voke em um único endpoint compatível com OpenAI. Grátis, sem cartão.">
+  <title>VokeProxy — Uma chave. Todos os modelos.</title>
+  <link rel="icon" href="voke-logo.png" type="image/png">
+  <link rel="preload" as="font" type="font/woff2" href="fonts/maple-mono-latin-400-normal.woff2" crossorigin>
+  <link rel="preload" as="font" type="font/woff2" href="fonts/maple-mono-latin-600-normal.woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="scene.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <main class="landing">
+    <section class="plate" aria-labelledby="title">
+      <a class="brand" href="/" target="_top">
+        <span class="brand-tile"><img src="voke-logo.png" alt="" width="26" height="21"></span>
+        <span>Voke<span class="thin">Proxy</span></span>
+      </a>
+      <div class="top-actions">
+        <a class="dashboard-link login-link" href="/#/login" target="_top">Entrar</a>
+        <a class="dashboard-link" href="/#/register" target="_top">Criar conta grátis <span aria-hidden="true">↗</span></a>
+      </div>
+
+      <div class="intro">
+        <h1 id="title">
+          <span class="headline-line"><span class="headline-ink">Uma chave.</span></span>
+          <span class="headline-line"><span class="headline-ink spectrum-ink">Todos os modelos.</span></span>
+        </h1>
+        <p class="lead">Todos os modelos ativos do Voke em uma única API compatível com OpenAI. Sem cartão, sem mensalidade, sem trocar de endpoint.</p>
+
+        <section class="model-meter" aria-labelledby="meter-title">
+          <h2 id="meter-title" class="meter-label">Modelos ativos</h2>
+          <div class="count-line">
+            <strong id="model-count" class="count" role="img" aria-label="15 modelos ativos">15</strong>
+            <span class="count-caption">modelos<br>disponíveis</span>
+          </div>
+          <div class="visit-line">
+            <span id="provider-count" class="visit-value">10</span>
+            <span>provedores no mesmo endpoint compatível com OpenAI</span>
+          </div>
+
+          <div class="scale-fact" role="group" aria-label="Modelo em destaque">
+            <div class="fact-bar">
+              <span class="fact-kicker">Em destaque</span>
+              <details class="fact-details">
+                <summary>Descrição</summary>
+                <span class="fact-basis">O destaque alterna entre os modelos ativos do catálogo do Voke.</span>
+              </details>
+              <button type="button" id="fact-next">Próximo <span aria-hidden="true">→</span></button>
+            </div>
+            <div id="fact-text" class="fact-text">Carregando catálogo…</div>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <figure class="scene" aria-label="A marca do Voke em vidro flutua sobre um campo de estrelas.">
+      <canvas id="sky" aria-hidden="true"></canvas>
+      <div class="brandmark" aria-hidden="true">
+        <span class="brandmark-halo"></span>
+        <img class="brandmark-white" src="voke-logo.png" alt="">
+        <span class="brandmark-spectrum"></span>
+      </div>
+      <figcaption><span></span> FIG 01 — MARCA VOKE</figcaption>
+    </figure>
+
+    <section class="activity" aria-labelledby="activity-title">
+      <header class="activity-head">
+        <h2 id="activity-title">Catálogo ativo</h2>
+        <span id="activity-status" class="live" role="status"><span class="dot" aria-hidden="true"></span><span id="status-label">15 modelos ativos</span></span>
+        <span class="rail-key">Provedor <b>· nível</b></span>
+      </header>
+      <div class="flight-window">
+        <ol id="activity-rows" aria-label="Modelos ativos do Voke"></ol>
+        <p id="activity-empty">Carregando modelos…</p>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

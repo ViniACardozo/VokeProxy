@@ -1,0 +1,1069 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="VokeProxy — API compatível com OpenAI, grátis. Crie sua conta, gere uma API key e use qualquer modelo via API.">
+<title>VokeProxy — API OpenAI grátis, sem cartão</title>
+<link rel="icon" href="/voke-logo.png" type="image/png">
+<style>
+:root{--bg:#18181b;--surface:#202023;--surface2:#29292e;--border:#303035;--text:#dfdfe5;--muted:#8b8b97;--accent:#b4a0ff;--accent2:#c8b0f3;--green:#79d4b0;--red:#f48a97;--yellow:#dfbf7b;--cyan:#a7bde9;--font:"Segoe UI",system-ui,sans-serif;--mono:Consolas,"Cascadia Code",monospace;color-scheme:dark}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{background:var(--bg);color:var(--text);font-family:var(--font);height:100%;overflow:hidden;font-size:14px}
+a{color:inherit;text-decoration:none}
+button,input,textarea,select{font:inherit}
+button{cursor:pointer;white-space:nowrap}
+header{position:sticky;top:0;z-index:50;background:rgba(24,24,27,.88);backdrop-filter:blur(12px);border-bottom:1px solid var(--border)}
+.hwrap{max-width:1080px;margin:0 auto;padding:0 20px;height:58px;display:flex;align-items:center;justify-content:space-between;gap:14px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px;letter-spacing:-.01em}
+.brand img{width:26px;height:26px;object-fit:contain;background:#f5f4f0;border-radius:5px;padding:3px}
+.brand small{color:var(--muted);font-weight:500;font-size:11px}
+.pill{display:inline-flex;align-items:center;gap:7px;font-size:11.5px;color:var(--muted);background:var(--surface);border:1px solid var(--border);border-radius:99px;padding:4px 11px}
+.pill .dot{width:8px;height:8px;border-radius:50%;background:var(--yellow);box-shadow:0 0 6px var(--yellow)}
+.pill.ok .dot{background:var(--green);box-shadow:0 0 6px var(--green)}
+.pill.bad .dot{background:var(--red);box-shadow:0 0 6px var(--red)}
+.main{max-width:1080px;margin:0 auto;padding:26px 20px 90px}
+.btn{font-size:12.5px;font-weight:600;padding:8px 15px;border-radius:9px;border:1px solid var(--border);background:var(--surface2);color:var(--text);transition:.15s}
+.btn:hover{border-color:var(--accent);color:#fff}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{background:var(--accent2)}
+.btn.danger{color:var(--red)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:18px 20px}
+.card h3{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;margin-bottom:10px}
+.sub{font-size:12px;color:var(--muted)}
+.mono{font-family:var(--mono);font-size:12px}
+.hidden{display:none!important}
+label{font-size:12px;color:var(--muted);display:block;margin-bottom:6px}
+input[type=email],input[type=password],input[type=text],input[type=number],textarea{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:var(--mono);font-size:12.5px;padding:9px 11px;outline:none}
+input:focus,textarea:focus{border-color:var(--accent)}
+select{background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:7px 10px;font-family:var(--mono);font-size:12.5px;outline:none;cursor:pointer}
+code{background:var(--surface2);border:1px solid var(--border);border-radius:5px;padding:1px 6px;font-family:var(--mono);font-size:11.5px}
+.copy-wrap{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.copy-wrap code{font-size:12px;padding:7px 10px;flex:1;min-width:0;overflow-wrap:anywhere}
+pre.block{background:#131116;border:1px solid var(--border);border-radius:10px;padding:14px 16px;overflow:auto;font:12px/1.7 var(--mono);color:var(--cyan);white-space:pre-wrap}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.05em;padding:10px 12px;border-bottom:1px solid var(--border)}
+td{padding:11px 12px;border-bottom:1px solid rgba(38,43,63,.5);font-family:var(--mono);font-size:12px}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);max-width:min(92vw,640px);overflow-wrap:anywhere;background:var(--surface2);border:1px solid var(--accent);color:var(--text);border-radius:10px;padding:9px 16px;font-size:12.5px;z-index:100;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.spin{display:inline-block;width:13px;height:13px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px}
+@keyframes sp{to{transform:rotate(360deg)}}
+/* landing */
+.hero{padding:64px 0 30px;text-align:center;max-width:720px;margin:0 auto}
+.hero .logo{width:64px;height:64px;object-fit:contain;background:#f5f4f0;border-radius:14px;padding:10px;margin:0 auto 22px}
+.hero h1{font-size:38px;line-height:1.15;letter-spacing:-.03em;font-weight:800}
+.hero h1 span{color:var(--accent)}
+.hero p.lead{color:var(--muted);font-size:15px;line-height:1.7;margin:16px 0 26px}
+.hero-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.hero-actions .btn{padding:11px 22px;font-size:13.5px}
+.status-cards{display:grid;grid-template-columns:1fr;gap:14px;margin:34px auto 0;max-width:220px}
+.status-cards .card{text-align:center;padding:14px}
+a.status-card-link{display:block;transition:border-color .15s,color .15s}
+a.status-card-link:hover{border-color:var(--accent);color:var(--text)}
+.status-cards .big{font-size:24px;font-weight:700;letter-spacing:-.02em}
+.status-cards .green{color:var(--green)}.status-cards .accent{color:var(--accent2)}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:44px 0 0}
+.steps .card{padding:16px 18px}
+.steps .n{font-family:var(--mono);font-size:11px;color:var(--accent);font-weight:700}
+.steps h3{font-size:14px;color:var(--text);text-transform:none;letter-spacing:0;margin:6px 0}
+.steps p{font-size:12.5px;color:var(--muted);line-height:1.6}
+.fineprint{text-align:center;color:var(--muted);font-size:11.5px;margin-top:40px;line-height:1.8}
+/* auth */
+.auth-wrap{max-width:400px;margin:52px auto}
+.auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:18px}
+.auth-card{padding:26px}
+.auth-card h2{font-size:19px;margin-bottom:4px}
+.auth-card .sub{margin-bottom:18px;display:block}
+.auth-card form{display:flex;flex-direction:column;gap:12px}
+.auth-card .btn{width:100%;padding:10px}
+.err{color:var(--red);font-size:12.5px;min-height:16px;margin-top:10px}
+.key-banner{background:rgba(121,212,176,.08);border:1px solid rgba(121,212,176,.35);border-radius:12px;padding:14px 16px;margin-top:16px}
+.key-banner h3{color:var(--green);margin-bottom:8px}
+/* dashboard */
+.dash-nav{display:flex;gap:4px;margin:18px 0 20px;border-bottom:1px solid var(--border);padding-bottom:0}
+.dash-nav button{background:none;border:none;color:var(--muted);font-size:13px;font-weight:500;padding:9px 14px;border-radius:8px 8px 0 0}
+.dash-nav button.active{color:var(--text);background:var(--surface2)}
+.dash-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:18px}
+.dash-head h1{font-size:22px;letter-spacing:-.02em}
+.dash-head .sub{margin-top:4px}
+.win-row{display:flex;align-items:baseline;gap:8px;margin-top:6px}
+.win-row strong{font-size:24px;font-weight:700;letter-spacing:-.02em}
+.win-row small{color:var(--muted)}
+.seg{display:inline-flex;margin:4px 0 16px;border:1px solid var(--border);border-radius:10px;overflow:hidden;background:#141417}
+.seg-btn{background:transparent;border:0;border-right:1px solid var(--border);color:var(--muted);font-size:13px;font-weight:600;padding:10px 22px;cursor:pointer}
+.seg-btn:last-child{border-right:0}
+.seg-btn:hover{color:var(--text)}
+.seg-btn.active{background:#2e2e35;color:#fff}
+.usage-panel{max-width:520px}
+.usage-panel .win-row strong{font-size:30px}
+.usage-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.usage-grid .card{padding:14px 16px}
+.usage-grid .lbl{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.usage-grid .v{font-size:23px;font-weight:700;margin-top:6px;letter-spacing:-.02em}
+.usage-grid .s{font-size:11.5px;color:var(--muted);margin-top:2px}
+@media(max-width:760px){.usage-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.bars{display:flex;align-items:flex-end;gap:5px;height:120px;margin-top:10px}
+.bars .bar-wrap{flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%}
+.bars .bar{background:linear-gradient(180deg,var(--accent),#6f5bbf);border-radius:4px 4px 0 0;min-height:2px}
+.key-text{font-family:var(--mono);font-size:12.5px}
+td .icon-btn{vertical-align:middle;margin-right:2px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+/* playground */
+.pg{display:flex;flex-direction:column;flex:1;min-height:0}
+body.pg-active .main{padding:12px 14px;height:100%;display:flex;flex-direction:column;overflow:hidden}
+body.pg-active .content{overflow:hidden}
+body.pg-active #view-playground{flex:1;min-height:0}
+#view-playground{display:flex;flex-direction:column;min-height:0}
+.chat{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden;min-height:0;position:relative;flex:1}
+.chat::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 720px 260px at 50% -130px,rgba(168,138,255,.05),transparent)}
+.chat-head{padding:11px 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;position:relative;z-index:1}
+.chat-head strong{font-size:13px;display:flex;align-items:center;gap:7px}
+#thread{flex:1;overflow-y:auto;overflow-x:hidden;padding:24px 20px 30px;scrollbar-gutter:stable;position:relative;z-index:1}
+.thread-col{width:100%;max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:22px;min-height:100%}
+.msg{max-width:100%;padding:10px 14px;border-radius:14px;font-size:13.5px;line-height:1.7;white-space:pre-wrap;word-break:break-word}
+.msg.user{align-self:flex-end;background:var(--accent);color:#fff;border-bottom-right-radius:4px}
+.msg.assistant{align-self:flex-start;background:var(--surface2);border:1px solid var(--border);border-bottom-left-radius:4px}
+.msg .reason{color:var(--muted);font-size:11.5px;font-style:italic;margin-bottom:6px}
+.msg-body{white-space:pre-wrap}
+.code-block{border:1px solid #37303f;border-radius:9px;margin:10px 0;overflow:hidden;white-space:normal}
+.code-head{padding:5px 11px;background:#24202b;font:10px var(--mono);color:#9d8daf}
+.code-block pre{margin:0;padding:12px 14px;background:#131116;color:#d8cfe5;white-space:pre;overflow:auto;font:12px/1.7 var(--mono)}
+.msg-body code:not(pre code){padding:2px 5px;background:#2a2432;color:#cdb9f3;border:0}
+.msg-body strong{color:#eee7f7}
+.msg-body h2{font-size:16px;line-height:1.4;margin:14px 0 6px;white-space:normal}
+.chat-welcome{text-align:center;color:var(--muted);padding:clamp(40px,12vh,120px) 20px 40px;font-size:13px;margin:auto}
+.chat-welcome img{width:40px;height:40px;object-fit:contain;background:#f5f4f0;border-radius:9px;padding:6px;margin-bottom:12px}
+.composer{display:flex;align-items:flex-end;gap:8px;padding:8px 10px 8px 15px;border:1px solid #44394f;border-radius:22px;background:linear-gradient(180deg,#25212b,#211d26);margin:0 14px 8px;flex-shrink:0;position:relative;z-index:1;transition:border-color .15s,box-shadow .15s}
+.composer:focus-within{border-color:#9574c1;box-shadow:0 0 0 3px rgba(161,134,209,.05)}
+textarea#prompt{flex:1;width:100%;min-width:50px;min-height:36px;height:36px;max-height:180px;border:0;background:transparent;outline:none;box-shadow:none;resize:none;color:#e7deef;font-family:inherit;font-size:14px;line-height:1.55;padding:7px 0}
+#prompt::placeholder{color:#80718e}
+#pg-model{align-self:flex-end;flex:0 1 190px;max-width:190px;min-width:90px;height:36px;background:transparent;border:0;border-radius:6px;outline:none;color:#b1a2bf;font:11px var(--mono);cursor:pointer;text-overflow:ellipsis;padding:6px 4px}
+#pg-model:hover{color:#e5d7fa;background:#302737}
+#pg-model option{background:#232027;color:#e1dbea}
+.send-round{width:35px;height:35px;flex-shrink:0;padding:8px;border:0;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center}
+.send-round:hover{background:var(--accent2)}
+.send-round svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.send-round.stop{background:#c08096;color:#281b22}
+.composer-footer{display:flex;justify-content:space-between;align-items:center;gap:15px;padding:0 18px 12px;font-size:10.5px;color:#74677f;flex-shrink:0;position:relative;z-index:1}
+#chat-status{color:#9583a7;min-width:0}
+@media(max-width:1000px){
+ .msg{max-width:92%}
+ #thread{padding:18px 12px 24px}
+ .composer{margin:0 10px 6px}
+ #pg-model{flex:0 1 130px;max-width:130px}
+}
+@media(max-width:900px){.grid2,.status-cards,.steps{grid-template-columns:1fr}}
+footer{border-top:1px solid var(--border);padding:18px 20px;text-align:center;color:var(--muted);font-size:11.5px}
+.tabs{display:flex;gap:6px;padding:14px 20px 0;border-bottom:1px solid var(--border)}
+.tabs a{color:var(--muted);text-decoration:none;font-size:13px;font-weight:500;padding:8px 14px;border-radius:8px 8px 0 0;border:1px solid transparent;border-bottom:none}
+.tabs a:hover{color:var(--text);background:var(--surface)}
+.tabs a.active{color:var(--text);background:var(--surface);border-color:var(--border)}
+.shell{display:flex;height:100%;overflow:hidden}
+.side{width:230px;min-width:230px;border-right:1px solid var(--border);background:var(--surface);display:flex;flex-direction:column;padding:16px 12px;gap:16px;transition:width .18s ease,min-width .18s ease,padding .18s ease}
+body.side-collapsed .side{width:60px;min-width:60px;padding:14px 6px}
+body.side-collapsed .side .brand span,body.side-collapsed .side-foot .btn,body.side-collapsed .side-foot .sub{display:none}
+body.side-collapsed .sbtn .lbl,body.side-collapsed #pill-text{display:none}
+body.side-collapsed .sbtn{justify-content:center}
+body.side-collapsed .side-top .icon-btn svg{transform:rotate(180deg)}
+body.no-side .side{display:none}
+.side-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.icon-btn{background:none;border:none;color:var(--muted);cursor:pointer;padding:6px;border-radius:8px;display:flex;flex:none}
+.icon-btn:hover{color:var(--text);background:var(--surface2)}
+.icon-btn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .18s ease}
+.burger{position:fixed;top:10px;left:10px;z-index:60;display:none;background:var(--surface2);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:8px;cursor:pointer}
+.burger svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round}
+@media(max-width:760px){
+.side{position:fixed;left:0;top:0;bottom:0;z-index:55;transform:translateX(-102%);transition:transform .2s ease;width:230px;min-width:230px;padding:16px 12px}
+body.side-open .side{transform:none}
+body.side-collapsed .side{width:230px;min-width:230px;padding:16px 12px}
+body.side-collapsed .side .brand span,body.side-collapsed .side-foot .btn,body.side-collapsed .side-foot .sub{display:inline-flex}
+body.side-collapsed .sbtn .lbl,body.side-collapsed #pill-text{display:inline}
+body.side-collapsed .sbtn{justify-content:flex-start}
+.burger{display:block}
+body.no-side .burger{display:none}
+.main{padding:56px 14px 70px}
+}
+.content{flex:1;overflow-y:auto;display:flex;flex-direction:column;min-width:0}
+.main{flex:1 0 auto;width:100%}
+body.landing-active .main{max-width:none;padding:0;height:100%;display:flex}
+body.landing-active .content{overflow:hidden}
+body.landing-active #view-landing{flex:1;min-height:0;display:flex}
+.landing-frame{display:block;width:100%;height:100%;border:0;background:#07080f}
+footer{margin-top:auto}
+.brand{display:flex;align-items:center;gap:9px;color:var(--text);text-decoration:none;font-weight:600;font-size:15px;padding:2px 6px}
+.brand img{width:26px;height:26px}
+.snav{display:flex;flex-direction:column;gap:4px}
+.sbtn{display:flex;align-items:center;gap:10px;width:100%;background:none;border:none;color:var(--muted);padding:9px 12px;border-radius:8px;cursor:pointer;font-size:13px;font-weight:500;text-align:left}
+.sbtn:hover{color:var(--text);background:var(--surface2)}
+.sbtn.active{color:var(--text);background:var(--surface2)}
+.sbtn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.side-foot{margin-top:auto;display:flex;flex-direction:column;gap:10px;padding:0 2px}
+/* status */
+.st-hero{display:flex;align-items:flex-end;justify-content:space-between;gap:22px;flex-wrap:wrap;margin-bottom:24px}
+.st-eyebrow{font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;color:var(--accent);text-transform:uppercase;margin-bottom:10px}
+.st-hero h1{font-size:32px;line-height:1.12;letter-spacing:-.035em;font-weight:800}
+.st-hero h1 span{color:var(--accent)}
+.st-hero p{color:var(--muted);font-size:13px;margin-top:8px;max-width:580px}
+.st-sync{display:flex;align-items:center;gap:10px;padding-bottom:3px}
+.st-stamp{font-family:var(--mono);font-size:10.5px;color:var(--muted);text-align:right;line-height:1.6}
+.st-stamp b{display:block;color:var(--text);font-weight:500}
+.st-beacon{--tone:var(--muted);display:flex;align-items:center;gap:16px;background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--tone);border-radius:14px;padding:16px 20px;margin-bottom:18px;transition:border-color .2s}
+.st-beacon.ok{--tone:var(--green)}
+.st-beacon.warn{--tone:var(--yellow)}
+.st-beacon.bad{--tone:var(--red)}
+.st-beacon-icon{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;flex:none;background:color-mix(in srgb,var(--tone) 13%,transparent);border:1px solid color-mix(in srgb,var(--tone) 35%,transparent);color:var(--tone)}
+.st-beacon-icon svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.st-beacon strong{display:block;font-size:14.5px;letter-spacing:-.01em}
+.st-beacon span{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.st-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:30px}
+.st-scard{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px 17px}
+.st-scard .lbl{font-family:var(--mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.st-scard .value{font-size:27px;font-weight:750;letter-spacing:-.03em;margin-top:8px;font-variant-numeric:tabular-nums}
+.st-scard .value small{font-size:14px;font-weight:600;color:var(--muted);letter-spacing:0;margin-left:2px}
+.st-scard .note{font-size:11px;color:var(--muted);margin-top:2px}
+.st-scard .value.ok{color:var(--green)}.st-scard .value.warn{color:var(--yellow)}.st-scard .value.bad{color:var(--red)}
+.st-section-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:14px}
+.st-section-head h2{font-size:18px;letter-spacing:-.02em}
+.st-section-head p{font-size:12px;color:var(--muted);margin-top:2px}
+.st-legend{display:flex;align-items:center;gap:13px;font-size:10.5px;color:var(--muted);font-family:var(--mono)}
+.st-legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.st-legend .g{background:var(--green)}.st-legend .r{background:var(--red)}.st-legend .n{background:#4a4a52}
+.st-models{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.st-model{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:17px 18px;display:flex;flex-direction:column;gap:12px;transition:border-color .15s}
+.st-model:hover{border-color:#3d3d44}
+.st-model-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.st-model-id{font-family:var(--mono);font-size:13.5px;font-weight:600;letter-spacing:-.01em;overflow-wrap:anywhere}
+.st-model-sub{font-size:10.5px;color:var(--muted);margin-top:2px}
+.st-badge{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:600;padding:3px 8px;border-radius:99px;border:1px solid var(--border);background:var(--surface2);color:var(--muted);flex:none}
+.st-badge .dot{width:5px;height:5px;border-radius:50%;background:currentColor}
+.st-badge.ok{color:var(--green);border-color:rgba(121,212,176,.35);background:rgba(121,212,176,.08)}
+.st-badge.warn{color:var(--yellow);border-color:rgba(223,191,123,.35);background:rgba(223,191,123,.08)}
+.st-badge.bad{color:var(--red);border-color:rgba(244,138,151,.35);background:rgba(244,138,151,.08)}
+.st-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;background:#1c1c1f;border:1px solid #29292e;border-radius:10px;padding:10px 12px}
+.st-metric .mlbl{font-family:var(--mono);font-size:9px;letter-spacing:.05em;text-transform:uppercase;color:#777782;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st-metric .mval{font-family:var(--mono);font-size:12.5px;font-weight:600;margin-top:2px;font-variant-numeric:tabular-nums}
+.st-ticks{display:flex;align-items:stretch;gap:2px;height:18px}
+.st-tick{flex:1;border-radius:2px;background:#3a3a42;min-width:0;transition:transform .12s,opacity .12s}
+.st-tick.ok{background:#4fae8d}.st-tick.bad{background:#c9606f}.st-tick.skip{background:#55555f}
+.st-tick:hover{transform:scaleY(1.25);opacity:.85}
+.st-model-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:10.5px;color:var(--muted);font-family:var(--mono)}
+.st-model-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid var(--border);padding-top:11px;margin-top:1px}
+.st-test-btn{font-size:11.5px;padding:6px 12px}
+.st-test-result{font-size:11.5px;color:var(--muted);min-width:0;overflow-wrap:anywhere;flex:1}
+.st-test-result.ok{color:var(--green)}
+.st-test-result.bad{color:var(--red)}
+.st-empty{padding:36px 20px;text-align:center;color:var(--muted);font-size:12.5px;border:1px dashed var(--border);border-radius:14px}
+@media(max-width:900px){.st-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.st-models{grid-template-columns:1fr}}
+@media(max-width:560px){.st-hero h1{font-size:26px}.st-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.st-summary{grid-template-columns:1fr 1fr}.st-sync{width:100%;justify-content:space-between}}
+</style>
+</head>
+<body>
+<button class="burger" onclick="document.body.classList.toggle('side-open')" aria-label="Abrir menu"><svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+<div class="shell">
+  <aside class="side">
+    <div class="side-top">
+      <a class="brand" href="#/"><img src="/voke-logo.png" alt="Voke"><span>VokeProxy</span></a>
+      <button class="icon-btn" onclick="toggleSide()" title="Recolher/expandir menu" aria-label="Alternar menu lateral"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+    </div>
+    <nav class="snav hidden" id="side-nav" aria-label="Navegação">
+      <button class="sbtn" data-sview="keys" onclick="location.hash='#/keys'" title="Chaves"><svg viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 8.3-8.3m-3 3 2.5 2.5M13.5 9.5l2.5 2.5"/></svg><span class="lbl">Chaves</span></button>
+      <button class="sbtn" data-sview="playground" onclick="location.hash='#/playground'" title="Playground"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span class="lbl">Playground</span></button>
+      <button class="sbtn" data-sview="integration" onclick="location.hash='#/integration'" title="Integração"><svg viewBox="0 0 24 24"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg><span class="lbl">Integração</span></button>
+      <button class="sbtn" data-sview="usage" onclick="location.hash='#/usage'" title="Uso"><svg viewBox="0 0 24 24"><path d="M12 20V10M18 20V4M6 20v-4"/></svg><span class="lbl">Uso</span></button>
+      <button class="sbtn" data-sview="status" onclick="location.hash='#/status'" title="Status dos modelos"><svg viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><span class="lbl">Status</span></button>
+    </nav>
+    <div class="side-foot">
+      <span class="pill" id="pill"><span class="dot"></span><span id="pill-text">verificando⬦</span></span>
+      <span id="nav-loggedout" class="col" style="gap:8px">
+        <button class="btn" onclick="location.hash='#/login'">Entrar</button>
+        <button class="btn primary" onclick="location.hash='#/register'">Criar conta grátis</button>
+      </span>
+      <span id="nav-logged" class="hidden col" style="gap:8px">
+        <span class="sub mono" id="who"></span>
+        <button class="btn" onclick="logout()">Sair</button>
+      </span>
+    </div>
+  </aside>
+  <div class="content">
+<div class="main">
+  <!-- LANDING -->
+  <section id="view-landing" class="hidden">
+    <iframe class="landing-frame" src="/landing/" title="VokeProxy — uma chave, todos os modelos"></iframe>
+  </section>
+
+  <!-- AUTH -->
+  <section id="view-auth" class="hidden">
+    <div class="auth-wrap">
+      <div class="auth-tabs">
+        <button class="btn" id="tab-login" onclick="showAuth('login')">Entrar</button>
+        <button class="btn" id="tab-register" onclick="showAuth('register')">Criar conta</button>
+      </div>
+      <div class="card auth-card" id="auth-login">
+        <h2>Entrar</h2>
+        <span class="sub">Acesse suas chaves e o playground.</span>
+        <form onsubmit="event.preventDefault();doLogin()">
+          <div><label for="li-email">E-mail</label><input type="text" id="li-email" inputmode="email" autocomplete="username" required></div>
+          <div><label for="li-pass">Senha</label><input type="password" id="li-pass" autocomplete="current-password" required></div>
+          <button class="btn primary" type="submit">Entrar</button>
+        </form>
+        <p class="err" id="login-err"></p>
+      </div>
+      <div class="card auth-card hidden" id="auth-register">
+        <h2>Criar conta grátis</h2>
+        <span class="sub">Sua API key é gerada na hora.</span>
+        <form onsubmit="event.preventDefault();doRegister()">
+          <div><label for="rg-email">E-mail</label><input type="email" id="rg-email" autocomplete="email" required></div>
+          <div><label for="rg-pass">Senha <span style="float:none;color:var(--muted);font-size:11px">(mínimo 8 caracteres)</span></label><input type="password" id="rg-pass" minlength="8" autocomplete="new-password" required></div>
+          <button class="btn primary" type="submit">Criar conta</button>
+        </form>
+        <p class="err" id="register-err"></p>
+        <div class="key-banner hidden" id="new-key-banner">
+          <h3>Conta criada — sua API key:</h3>
+          <div class="copy-wrap"><code id="new-key-value"></code><button class="btn primary" onclick="copyText(document.getElementById('new-key-value').textContent,this)">Copiar</button></div>
+          <p class="sub" style="margin-top:8px">Guarde-a bem: ela autentica todas as suas chamadas na <code id="new-key-base"></code>.</p>
+          <div class="row" style="margin-top:12px"><button class="btn primary" onclick="enterDash()">Ir para o painel</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- DASH: INTEGRACAO -->
+  <section id="view-keys" class="hidden">
+    <div class="dash-head">
+      <div><h1>Suas API keys</h1><span class="sub">Chave no padrão <code>vk_live_⬦</code> — use no campo <code>api_key</code> de qualquer cliente OpenAI.</span></div>
+      <button class="btn primary" id="new-key-btn" onclick="createKey()">Nova chave</button>
+    </div>
+    <div class="card" style="padding:0;overflow:auto">
+      <table><thead><tr><th>Chave</th><th>Criada</th><th></th></tr></thead><tbody id="keys-table"></tbody></table>
+    </div>
+    <div class="key-banner hidden" id="created-key-box" style="margin-top:14px">
+      <h3>Nova chave criada — copie agora:</h3>
+      <div class="copy-wrap"><code id="created-key-value"></code><button class="btn primary" onclick="copyText(document.getElementById('created-key-value').textContent,this)">Copiar</button></div>
+      <button class="btn" style="margin-top:10px" onclick="document.getElementById('created-key-box').classList.add('hidden')">Fechar</button>
+    </div>
+  </section>
+
+  <!-- DASH: PLAYGROUND -->
+  <section id="view-playground" class="hidden">
+    <div class="card hidden" id="pg-nokey" style="margin:14px 0">
+      <h3>Crie uma chave para usar o playground</h3>
+      <p class="sub">O playground conversa usando a sua API key. Gere uma na aba Chaves e volte aqui.</p>
+      <button class="btn primary" onclick="location.hash='#/keys'">Criar chave agora</button>
+    </div>
+    <div class="pg" id="pg-main">
+      <div class="chat">
+        <div class="chat-head">
+          <strong>Playground</strong>
+          <button class="btn" id="clear-thread" onclick="clearThread()">Nova conversa</button>
+        </div>
+        <div id="thread" role="log" aria-label="Mensagens do playground"></div>
+        <div class="composer">
+          <label for="prompt" class="hidden">Mensagem</label>
+          <textarea id="prompt" placeholder="Pergunte qualquer coisa..." onkeydown="promptKey(event)" oninput="autoGrow(this)"></textarea>
+          <select id="pg-model" aria-label="Modelo"></select>
+          <button class="send-round hidden" id="stop" onclick="chatAbort?.abort()" title="Parar" aria-label="Parar"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/></svg></button>
+          <button class="send-round" id="send" onclick="sendMsg()" title="Enviar" aria-label="Enviar"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+        </div>
+        <div class="composer-footer"><span id="chat-status">Escolha um modelo para começar</span><span>Enter envia · Shift+Enter quebra linha</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- DASH: INTEGRACAO -->
+  <section id="view-integration" class="hidden">
+    <div class="dash-head"><div><h1>Integração</h1><span class="sub">Sua key + esta base URL. Funciona em qualquer cliente compatível com OpenAI.</span></div></div>
+    <div class="card" style="margin-bottom:16px">
+      <h3>Base URL</h3>
+      <div class="copy-wrap"><code id="int-base"></code><button class="btn" onclick="copyText(document.getElementById('int-base').textContent,this)">Copiar</button></div>
+      <p class="sub" style="margin-top:10px">Sua chave: <code id="int-key"></code></p>
+    </div>
+    <div class="grid2">
+      <div class="card"><h3>cURL</h3><pre class="block" id="snip-curl"></pre></div>
+      <div class="card"><h3>Python (openai)</h3><pre class="block" id="snip-py"></pre></div>
+      <div class="card"><h3>JavaScript (openai)</h3><pre class="block" id="snip-js"></pre></div>
+      <div class="card"><h3>Cursor / IDEs</h3><pre class="block" id="snip-ide"></pre></div>
+    </div>
+  </section>
+
+    <!-- DASH: USO -->
+    <section id="view-usage" class="hidden">
+      <div class="dash-head"><div><h1>Uso da conta</h1><span class="sub">Sem limites de requisições, tokens ou chaves de API.</span></div><button class="btn" onclick="loadUsage()">Atualizar</button></div>
+      <div class="usage-grid">
+        <div class="card"><div class="lbl">24 horas</div><div class="v" id="u-h24-req">—</div><div class="s" id="u-h24-tok">— tokens</div></div>
+        <div class="card"><div class="lbl">7 dias</div><div class="v" id="u-d7-req">—</div><div class="s" id="u-d7-tok">— tokens</div></div>
+        <div class="card"><div class="lbl">30 dias</div><div class="v" id="u-d30-req">—</div><div class="s" id="u-d30-tok">— tokens</div></div>
+        <div class="card"><div class="lbl">Total</div><div class="v" id="u-all-req">—</div><div class="s" id="u-all-tok">— tokens</div></div>
+      </div>
+      <div class="grid2">
+        <div class="card"><h3>Atividade (14 dias)</h3><div class="bars" id="u-bars"></div></div>
+        <div class="card"><h3>Uso por modelo</h3>
+          <table><thead><tr><th>Modelo</th><th>Req</th><th>Tokens</th></tr></thead><tbody id="u-models"></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- DASH: STATUS -->
+    <section id="view-status" class="hidden">
+      <div class="st-hero">
+        <div>
+          <div class="st-eyebrow">Telemetria / Modelos</div>
+          <h1>Saúde dos modelos<span>.</span></h1>
+          <p>Status agregado dos modelos liberados nesta API, com base na telemetria recente. Atualiza automaticamente a cada 30 segundos. Use <b>Testar agora</b> para disparar uma chamada real e verificar na hora se o modelo responde.</p>
+        </div>
+        <div class="st-sync"><div class="st-stamp"><b id="st-updated">—</b>atualizado</div><button class="btn" id="st-refresh" onclick="run(loadModelStatus)">Atualizar agora</button></div>
+      </div>
+      <div class="st-beacon" id="st-beacon">
+        <div class="st-beacon-icon"><svg viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></div>
+        <div><strong id="st-beacon-title">Coletando telemetria…</strong><span id="st-beacon-desc">Os dados aparecem assim que a primeira leitura estiver pronta.</span></div>
+      </div>
+      <section class="st-summary" aria-label="Resumo dos modelos">
+        <div class="st-scard"><div class="lbl">Modelos liberados</div><div class="value" id="st-models-count">—</div><div class="note" id="st-models-note">catálogo do admin</div></div>
+        <div class="st-scard"><div class="lbl">Requisições · 15 min</div><div class="value" id="st-requests">—</div><div class="note">chamadas recentes</div></div>
+        <div class="st-scard"><div class="lbl">Latência média</div><div class="value" id="st-latency">—</div><div class="note">média ponderada</div></div>
+        <div class="st-scard"><div class="lbl">Sucesso · 15 min</div><div class="value" id="st-success">—</div><div class="note" id="st-success-note">chamadas concluídas</div></div>
+      </section>
+      <div class="st-section-head">
+        <div><h2>Modelos liberados</h2><p>Somente os modelos que o administrador liberou no painel admin aparecem aqui.</p></div>
+        <div class="st-legend"><span><i class="g"></i>sucesso</span><span><i class="r"></i>falha</span><span><i class="n"></i>sem dados</span></div>
+      </div>
+      <div class="st-models" id="st-models"><div class="st-empty">Carregando telemetria…</div></div>
+    </section>
+</div>
+
+<footer>Desenvolvido por V1ncz · <a href="#/status" style="color:var(--accent)">Status dos modelos</a></footer>
+</div>
+</div>
+<div class="toast hidden" id="toast" role="status"></div>
+
+<script>
+const API = location.origin;
+const BASE_URL = API + "/v1";
+let TOKEN = localStorage.getItem("vk_token") || "";
+let ME = null;
+let MODELS = [];
+let THREAD = [];
+let sending = false;
+let chatAbort = null;
+let toastTimer;
+
+function toast(text) {
+  const node = document.getElementById("toast");
+  node.textContent = text;
+  node.classList.remove("hidden");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => node.classList.add("hidden"), 4000);
+}
+function escapeHtml(s) {
+  return String(s || "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+async function copyText(t, btn) {
+  try { await navigator.clipboard.writeText(t); toast("Copiado para a área de transferência."); }
+  catch { toast("Selecione o texto e use Ctrl+C."); }
+}
+function setPill(ok, text) {
+  const p = document.getElementById("pill");
+  p.className = "pill " + (ok ? "ok" : "");
+  document.getElementById("pill-text").textContent = text;
+}
+
+// ---------- status (landing + header) ----------
+async function loadStatus() {
+  const node = document.getElementById("st-status");
+  try {
+    const r = await fetch(API + "/api/public/health", { cache: "no-store" });
+    if (!r.ok) throw new Error("health " + r.status);
+    if (node) node.textContent = "Operacional";
+    setPill(true, "online");
+  } catch {
+    if (node) node.textContent = "Indisponível";
+    setPill(false, "offline");
+  }
+}
+async function loadLandingLimits() {
+  const fine = document.getElementById("fine-limits");
+  if (!fine) return;
+  fine.textContent = "sem limites de uso.";
+  document.getElementById("landing-base").textContent = BASE_URL;
+  document.getElementById("landing-curl").textContent =
+`curl -X POST ${BASE_URL}/chat/completions \\
+  -H "Content-Type: application/json" \\
+  -H "Authorization: Bearer SUA_API_KEY" \\
+  -d '{"model":"deepseek-v4-pro","messages":[{"role":"user","content":"oi"}]}'`;
+}
+
+// ---------- auth ----------
+async function api(path, opts = {}) {
+  const r = await fetch(API + path, {
+    headers: { "Content-Type": "application/json", ...(TOKEN ? { Authorization: "Bearer " + TOKEN } : {}), ...(opts.headers || {}) },
+    ...opts
+  });
+  let d = {};
+  try { d = await r.json(); } catch {}
+  if (!r.ok) {
+    if (r.status === 401 && TOKEN) {
+      TOKEN = "";
+      ME = null;
+      localStorage.removeItem("vk_token");
+      if (!location.hash.startsWith("#/login")) location.hash = "#/login";
+    }
+    const raw = d && d.error;
+    const message = raw && typeof raw === "object" ? (raw.message || "HTTP " + r.status) : (raw || "HTTP " + r.status);
+    const err = new Error(message);
+    err.status = r.status;
+    throw err;
+  }
+  return d;
+}
+function doLogin() {
+  const email = document.getElementById("li-email").value.trim();
+  const password = document.getElementById("li-pass").value;
+  document.getElementById("login-err").textContent = "";
+  fetch(API + "/api/public/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password }) })
+    .then(r => r.json().then(d => ({ ok: r.ok, d })))
+    .then(({ ok, d }) => {
+      if (!ok) { document.getElementById("login-err").textContent = d.error || "falha"; return; }
+      TOKEN = d.token;
+      localStorage.setItem("vk_token", TOKEN);
+      enterDash();
+    })
+    .catch(e => { document.getElementById("login-err").textContent = e.message; });
+}
+function doRegister() {
+  const email = document.getElementById("rg-email").value.trim();
+  const password = document.getElementById("rg-pass").value;
+  document.getElementById("register-err").textContent = "";
+  fetch(API + "/api/public/register", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password }) })
+    .then(r => r.json().then(d => ({ ok: r.ok, d })))
+    .then(({ ok, d }) => {
+      if (!ok) { document.getElementById("register-err").textContent = d.error || "falha"; return; }
+      TOKEN = d.token;
+      localStorage.setItem("vk_token", TOKEN);
+      document.getElementById("new-key-value").textContent = d.key;
+      document.getElementById("new-key-base").textContent = BASE_URL;
+      document.getElementById("new-key-banner").classList.remove("hidden");
+    })
+    .catch(e => { document.getElementById("register-err").textContent = e.message; });
+}
+function showAuth(which) {
+  document.getElementById("auth-login").classList.toggle("hidden", which !== "login");
+  document.getElementById("auth-register").classList.toggle("hidden", which !== "register");
+  document.getElementById("tab-login").classList.toggle("primary", which === "login");
+  document.getElementById("tab-register").classList.toggle("primary", which === "register");
+  document.getElementById("tab-login").classList.toggle("btn", true);
+  document.getElementById("tab-register").classList.toggle("btn", true);
+}
+function enterDash() { location.hash = "#/keys"; }
+function logout() {
+  TOKEN = "";
+  ME = null;
+  localStorage.removeItem("vk_token");
+  location.hash = "#/";
+  route();
+}
+async function loadMe() {
+  ME = await api("/api/public/me");
+  document.getElementById("who").textContent = ME.user.email;
+}
+
+// ---------- keys ----------
+function sortedKeys() {
+  return (ME && ME.keys ? [...ME.keys] : []).sort((a, b) => (a.created || 0) - (b.created || 0));
+}
+function activeKey() {
+  const s = sortedKeys();
+  return s.length ? s[0].key : "";
+}
+function maskKey(k) {
+  return k.slice(0, 10) + "•".repeat(16);
+}
+function toggleReveal(btn) {
+  const span = btn.closest("tr").querySelector(".key-text");
+  const shown = span.dataset.shown === "1";
+  span.textContent = shown ? span.dataset.mask : span.dataset.full;
+  span.dataset.shown = shown ? "0" : "1";
+  btn.title = shown ? "Ver chave" : "Ocultar chave";
+}
+async function loadKeys() {
+  await loadMe();
+  const tb = document.getElementById("keys-table");
+  tb.innerHTML = sortedKeys().map(k => {
+    const full = escapeHtml(k.key);
+    const mask = escapeHtml(maskKey(k.key));
+    return `<tr>
+      <td class="mono"><span class="key-text" data-full="${full}" data-mask="${mask}" data-shown="0">${mask}</span></td>
+      <td>${new Date(k.created).toLocaleDateString("pt-BR")}</td>
+      <td style="white-space:nowrap">
+        <button class="icon-btn" onclick="toggleReveal(this)" title="Ver chave"><svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        <button class="btn" onclick="copyText(this.closest('tr').querySelector('.key-text').dataset.full,this)">Copiar</button>
+        <button class="btn danger" onclick="deleteKey('${k.id}','${escapeHtml(k.key.slice(-4))}')">Remover</button>
+      </td></tr>`;
+  }).join("") || '<tr><td colspan="3" class="sub">Nenhuma chave — crie uma ao lado.</td></tr>';
+  const hasKeys = ME.keys.length > 0;
+  document.getElementById("pg-nokey").classList.toggle("hidden", hasKeys);
+  document.getElementById("pg-main").classList.toggle("hidden", !hasKeys);
+  document.getElementById("chat-status").textContent = hasKeys ? "Escolha um modelo para começar" : "Crie uma chave para liberar o playground.";
+  renderSnippets();
+}
+async function createKey() {
+  const btn = document.getElementById("new-key-btn");
+  btn.disabled = true;
+  try {
+    const d = await api("/api/public/keys", { method: "POST", body: "{}" });
+    document.getElementById("created-key-value").textContent = d.key;
+    document.getElementById("created-key-box").classList.remove("hidden");
+    await loadKeys();
+  } catch (e) { toast(e.message); }
+  finally { btn.disabled = false; }
+}
+async function deleteKey(id, tail) {
+  if (!confirm("Remover a chave terminando em " + tail + "? Clientes usando-a deixam de funcionar.")) return;
+  try {
+    await api("/api/public/keys/" + id, { method: "DELETE" });
+    toast("Chave removida.");
+    await loadKeys();
+  } catch (e) { toast(e.message); }
+}
+
+// ---------- integration ----------
+function renderSnippets() {
+  const key = activeKey() || "SUA_API_KEY";
+  document.getElementById("int-base").textContent = BASE_URL;
+  document.getElementById("int-key").textContent = activeKey() || "(sem chave)";
+  document.getElementById("snip-curl").textContent =
+`curl -X POST ${BASE_URL}/chat/completions \\
+  -H "Content-Type: application/json" \\
+  -H "Authorization: Bearer ${key}" \\
+  -d '{"model":"deepseek-v4-pro","messages":[{"role":"user","content":"oi"}]}'`;
+  document.getElementById("snip-py").textContent =
+`from openai import OpenAI
+client = OpenAI(
+    api_key="${key}",
+    base_url="${BASE_URL}",
+)
+r = client.chat.completions.create(
+    model="deepseek-v4-pro",
+    messages=[{"role": "user", "content": "oi"}],
+)
+print(r.choices[0].message.content)`;
+  document.getElementById("snip-js").textContent =
+`import OpenAI from "openai";
+const client = new OpenAI({
+  apiKey: "${key}",
+  baseURL: "${BASE_URL}",
+});
+const r = await client.chat.completions.create({
+  model: "deepseek-v4-pro",
+  messages: [{ role: "user", content: "oi" }],
+});
+console.log(r.choices[0].message.content);`;
+  document.getElementById("snip-ide").textContent =
+`Base URL: ${BASE_URL}
+API key: ${key.slice(0, 14)}⬦ (sua chave completa)
+Modelos: veja a aba Playground — qualquer id do catálogo funciona.`;
+}
+
+// ---------- usage ----------
+function fmtTok(n) {
+  if (n >= 1e6) return (n / 1e6).toFixed(1) + "M";
+  if (n >= 1e3) return (n / 1e3).toFixed(1) + "k";
+  return String(n);
+}
+function renderUsage(d) {
+  const wins = d.usage.windows || {};
+  for (const w of ["h24", "d7", "d30", "all"]) {
+    const e = wins[w] || { req: 0, tok: 0 };
+    document.getElementById(`u-${w}-req`).textContent = e.req || 0;
+    document.getElementById(`u-${w}-tok`).textContent = fmtTok(e.tok || 0) + " tokens";
+  }
+  const days = d.usage.days || {};
+  const series = [];
+  for (let i = 13; i >= 0; i--) {
+    const k = new Date(Date.now() - i * 864e5).toISOString().slice(0, 10);
+    series.push({ k, v: (days[k] && days[k].req) || 0 });
+  }
+  const max = Math.max(1, ...series.map((s) => s.v));
+  document.getElementById("u-bars").innerHTML = series.map((s) =>
+    `<div class="bar-wrap" title="${s.k}: ${s.v} req"><div class="bar" style="height:${Math.round((s.v / max) * 100)}%"></div></div>`
+  ).join("");
+  const models = Object.entries(d.usage.models || {}).sort((a, b) => (b[1].req || 0) - (a[1].req || 0));
+  document.getElementById("u-models").innerHTML = models.length
+    ? models.map(([m, v]) => `<tr><td>${escapeHtml(m)}</td><td>${v.req || 0}</td><td>${fmtTok(v.tok || 0)}</td></tr>`).join("")
+    : `<tr><td colspan="3" class="sub">Sem uso ainda.</td></tr>`;
+}
+async function loadUsage() {
+  try {
+    const d = await api("/api/public/usage");
+    renderUsage(d);
+  } catch (e) { toast(e.message); }
+}
+
+// ---------- status ----------
+const STATUS_META = {
+  operational: { label: "Operacional", badge: "ok", beacon: "ok", title: "Modelos operacionais", desc: "As chamadas recentes estão sendo concluídas normalmente." },
+  degraded: { label: "Degradado", badge: "warn", beacon: "warn", title: "Degradação parcial", desc: "Alguns modelos apresentam falhas ou lentidão acima do normal." },
+  down: { label: "Fora do ar", badge: "bad", beacon: "bad", title: "Modelo indisponível", desc: "Este modelo está falhando nas chamadas recentes." },
+  unknown: { label: "Sem dados", badge: "", beacon: "", title: "Sem dados recentes", desc: "Ainda não há chamadas suficientes nos últimos 15 minutos." },
+  outage: { label: "Indisponível", badge: "bad", beacon: "bad", title: "Modelos indisponíveis", desc: "Todos os modelos com tráfego recente estão falhando." }
+};
+let statusLoading = false;
+const STATUS_TEST_RESULTS = new Map();
+function stInt(n) { return Number(n || 0).toLocaleString("pt-BR"); }
+function stTokens(n) {
+  const v = Number(n || 0);
+  if (v >= 1e9) return (v / 1e9).toFixed(1).replace(".", ",") + "B";
+  if (v >= 1e6) return (v / 1e6).toFixed(1).replace(".", ",") + "M";
+  if (v >= 1e3) return (v / 1e3).toFixed(1).replace(".", ",") + "k";
+  return String(v);
+}
+function stLatency(ms) {
+  const v = Number(ms || 0);
+  if (!v) return "—";
+  return v >= 1000 ? (v / 1000).toFixed(1).replace(".", ",") + " s" : Math.round(v) + " ms";
+}
+function stPercentile(value) {
+  const n = Number(value);
+  if (value == null || !Number.isFinite(n)) return "—";
+  return n.toFixed(1).replace(".", ",") + "%";
+}
+function stRelative(iso) {
+  const ts = Date.parse(iso || "");
+  if (!Number.isFinite(ts)) return "sem registro";
+  const diff = Math.max(0, Math.round((Date.now() - ts) / 1000));
+  if (diff < 60) return "há " + diff + " s";
+  if (diff < 3600) return "há " + Math.round(diff / 60) + " min";
+  if (diff < 86400) return "há " + Math.round(diff / 3600) + " h";
+  return "há " + Math.round(diff / 86400) + " d";
+}
+function stTickClass(v) { return v === 1 ? "ok" : v === 2 ? "bad" : v === 3 ? "skip" : ""; }
+function stTickTitle(v) { return v === 1 ? "chamada concluída" : v === 2 ? "falha registrada" : v === 3 ? "cancelada pelo cliente" : "sem dados"; }
+function setStatusBeacon(kind) {
+  const meta = STATUS_META[kind] || STATUS_META.unknown;
+  const beacon = document.getElementById("st-beacon");
+  beacon.className = "st-beacon " + meta.beacon;
+  document.getElementById("st-beacon-title").textContent = meta.title;
+  document.getElementById("st-beacon-desc").textContent = meta.desc;
+}
+function applyStatusTestResults() {
+  document.querySelectorAll("#st-models .st-model").forEach((card) => {
+    const info = STATUS_TEST_RESULTS.get(card.dataset.model);
+    const out = card.querySelector(".st-test-result");
+    if (!info || !out) return;
+    out.className = "st-test-result " + info.cls;
+    out.textContent = info.text;
+  });
+}
+function renderStatusPage(data) {
+  const summary = data.summary || {};
+  setStatusBeacon(data.overall || "unknown");
+  document.getElementById("st-models-count").textContent = stInt(summary.models);
+  document.getElementById("st-models-note").textContent = stInt(summary.with_data) + " com tráfego recente";
+  document.getElementById("st-requests").textContent = stInt(summary.requests);
+  document.getElementById("st-latency").textContent = stLatency(summary.avg_latency_ms);
+  const successEl = document.getElementById("st-success");
+  const rate = summary.success_rate;
+  successEl.textContent = stPercentile(rate);
+  successEl.className = "value " + (rate == null ? "" : rate >= 99 ? "ok" : rate >= 90 ? "warn" : "bad");
+  document.getElementById("st-success-note").textContent = summary.requests ? "em " + stInt(summary.requests) + " chamadas" : "sem chamadas recentes";
+  const rows = Array.isArray(data.models) ? data.models : [];
+  const box = document.getElementById("st-models");
+  if (!rows.length) {
+    box.innerHTML = '<div class="st-empty">Nenhum modelo liberado pelo administrador no momento.</div>';
+  } else {
+    box.innerHTML = rows.map((model) => {
+      const meta = STATUS_META[model.status] || STATUS_META.unknown;
+      const ticks = Array.isArray(model.ticks) ? model.ticks : [];
+      const success = model.success_rate;
+      return '<article class="st-model" data-model="' + escapeHtml(model.id) + '">' +
+        '<div class="st-model-head"><div><div class="st-model-id">' + escapeHtml(model.id) + '</div><div class="st-model-sub">modelo liberado pelo admin</div></div><span class="st-badge ' + meta.badge + '"><span class="dot"></span>' + meta.label + '</span></div>' +
+        '<div class="st-metrics">' +
+          '<div class="st-metric"><div class="mlbl">Latência</div><div class="mval">' + stLatency(model.avg_latency_ms) + '</div></div>' +
+          '<div class="st-metric"><div class="mlbl">Requisições</div><div class="mval">' + stInt(model.requests) + '</div></div>' +
+          '<div class="st-metric"><div class="mlbl">Tokens</div><div class="mval">' + stTokens(model.tokens) + '</div></div>' +
+          '<div class="st-metric"><div class="mlbl">Sucesso</div><div class="mval">' + stPercentile(success) + '</div></div>' +
+        '</div>' +
+        '<div class="st-ticks" aria-label="Últimas chamadas do modelo">' + ticks.map((v) => '<span class="st-tick ' + stTickClass(v) + '" title="' + stTickTitle(v) + '"></span>').join("") + '</div>' +
+        '<div class="st-model-foot"><span>últimos 15 min</span><span>' + (model.last_seen_at ? "atividade " + stRelative(model.last_seen_at) : "sem atividade") + '</span></div>' +
+        '<div class="st-model-actions"><button class="btn st-test-btn" data-model="' + escapeHtml(model.id) + '" onclick="testModelStatus(this)">Testar agora</button><div class="st-test-result"></div></div>' +
+      '</article>';
+    }).join("");
+  }
+  applyStatusTestResults();
+  const stamp = Date.parse(data.generated_at || "");
+  document.getElementById("st-updated").textContent = Number.isFinite(stamp) ? new Date(stamp).toLocaleTimeString("pt-BR") : "—";
+}
+function showStatusError(message) {
+  setStatusBeacon("unknown");
+  document.getElementById("st-beacon-title").textContent = "Não foi possível carregar o status";
+  document.getElementById("st-beacon-desc").textContent = "A leitura falhou. Tentando novamente automaticamente.";
+  document.getElementById("st-models").innerHTML = '<div class="st-empty">Não foi possível carregar a telemetria agora' + (message ? " — " + escapeHtml(message) : "") + '. A página tenta novamente a cada 30 segundos.</div>';
+}
+async function loadModelStatus() {
+  if (!TOKEN || statusLoading) return;
+  statusLoading = true;
+  const btn = document.getElementById("st-refresh");
+  if (btn) { btn.disabled = true; btn.textContent = "Atualizando…"; }
+  try {
+    const d = await api("/api/public/status");
+    renderStatusPage(d);
+  } catch (e) {
+    if (e.status === 401) return;
+    showStatusError(e.message);
+  } finally {
+    statusLoading = false;
+    if (btn) { btn.disabled = false; btn.textContent = "Atualizar agora"; }
+  }
+}
+async function testModelStatus(btn) {
+  if (btn.disabled || !TOKEN) return;
+  const model = btn.dataset.model;
+  const card = btn.closest(".st-model");
+  const out = card ? card.querySelector(".st-test-result") : null;
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin"></span> Testando';
+  if (out) { out.className = "st-test-result"; out.textContent = "Enviando uma chamada real para o modelo…"; }
+  try {
+    const r = await fetch(API + "/api/public/status/test", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(TOKEN ? { Authorization: "Bearer " + TOKEN } : {}) },
+      body: JSON.stringify({ model })
+    });
+    let d = {};
+    try { d = await r.json(); } catch {}
+    if (r.status === 401) {
+      TOKEN = "";
+      ME = null;
+      localStorage.removeItem("vk_token");
+      location.hash = "#/login";
+      return;
+    }
+    if (!r.ok) {
+      const raw = d && d.error;
+      throw new Error(raw && typeof raw === "object" ? (raw.message || "HTTP " + r.status) : (raw || "HTTP " + r.status));
+    }
+    const result = d.ok
+      ? { cls: "ok", text: "Respondeu em " + stLatency(d.latency_ms) + (d.reply ? ' — "' + d.reply + '"' : "") }
+      : { cls: "bad", text: "Falhou" + (d.status ? " (HTTP " + d.status + ")" : "") + ": " + (d.error || "sem resposta") };
+    STATUS_TEST_RESULTS.set(model, result);
+    if (out) { out.className = "st-test-result " + result.cls; out.textContent = result.text; }
+  } catch (e) {
+    STATUS_TEST_RESULTS.set(model, { cls: "bad", text: "Falhou: " + e.message });
+    if (out) { out.className = "st-test-result bad"; out.textContent = "Falhou: " + e.message; }
+  } finally {
+    btn.disabled = false;
+    btn.textContent = label;
+    if (TOKEN) loadModelStatus();
+  }
+}
+
+// ---------- models ----------
+async function loadModels() {
+  try {
+    const r = await fetch(API + "/api/public/models");
+    if (!r.ok) throw new Error("modelos: HTTP " + r.status);
+    const d = await r.json();
+    MODELS = d.data || [];
+    const sel = document.getElementById("pg-model");
+    const prev = sel.value;
+    sel.innerHTML = MODELS.map(m => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.id)}</option>`).join("");
+    if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
+    else if (sel.options.length) sel.selectedIndex = 0;
+    document.getElementById("chat-status").textContent = MODELS.length ? "Pronto — escolha um modelo e mande a primeira mensagem." : "Nenhum modelo disponível no momento.";
+  } catch (e) {
+    document.getElementById("chat-status").textContent = e.message;
+  }
+}
+
+// ---------- playground ----------
+async function sendMsg() {
+  if (sending) return;
+  const input = document.getElementById("prompt");
+  const text = input.value.trim();
+  if (!text) return;
+  const model = document.getElementById("pg-model").value;
+  if (!model) { toast("Aguarde o catálogo de modelos carregar."); return; }
+  const key = activeKey();
+  if (!key) { toast("Crie uma chave na aba Chaves."); return; }
+  input.value = "";
+  autoGrow(input);
+  THREAD.push({ role: "user", content: text });
+  renderThread();
+  const temp = 0.7;
+  const max = 8192;
+  const stream = true;
+  const sys = "";
+  const history = THREAD.filter(m => !m.error && !m.cancelled && m.content).map(({ role, content }) => ({ role, content }));
+  const messages = sys ? [{ role: "system", content: sys }, ...history] : history;
+  sending = true;
+  document.getElementById("send").classList.add("hidden");
+  document.getElementById("stop").classList.remove("hidden");
+  document.getElementById("chat-status").textContent = "Aguardando resposta⬦";
+  chatAbort = new AbortController();
+  const assistant = { role: "assistant", content: "", reasoning: "" };
+  THREAD.push(assistant);
+  const node = renderThread();
+  try {
+    const r = await fetch(BASE_URL + "/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + key },
+      body: JSON.stringify({ model, messages, temperature: temp, max_tokens: max, stream }),
+      signal: chatAbort.signal
+    });
+    if (!r.ok) {
+      const err = await r.json().catch(() => ({}));
+      assistant.content = "ERRO " + r.status + ": " + (err.error?.message || "falhou");
+      assistant.error = true;
+      renderThread();
+    } else if (stream) {
+      const reader = r.body.getReader();
+      const dec = new TextDecoder();
+      let buf = "";
+      let done = false;
+      for (;;) {
+        const { done: end, value } = await reader.read();
+        if (end) { buf += dec.decode(); break; }
+        buf += dec.decode(value, { stream: true });
+        const lines = buf.split("\n");
+        buf = lines.pop();
+        for (const line of lines) {
+          if (!line.startsWith("data: ")) continue;
+          const payload = line.slice(6).trim();
+          if (payload === "[DONE]") { done = true; continue; }
+          try {
+            const d2 = JSON.parse(payload);
+            if (d2.error) { assistant.error = true; assistant.content += "\nERRO: " + (d2.error.message || "falha no servidor"); renderThread(node, assistant); continue; }
+            const delta = d2.choices?.[0]?.delta || {};
+            const reasoning = delta.reasoning_content || delta.reasoning || delta.thinking || "";
+            if (reasoning) assistant.reasoning += reasoning;
+            if (delta.content) assistant.content += delta.content;
+            renderThread(node, assistant);
+          } catch {}
+        }
+      }
+      if (!done && !assistant.content.startsWith("ERRO")) {
+        assistant.content += (assistant.content ? "\n" : "") + "[stream interrompido; resposta pode estar incompleta]";
+      }
+    } else {
+      const d2 = await r.json();
+      if (d2.error) throw new Error(d2.error.message || "falha no servidor");
+      assistant.content = d2.choices?.[0]?.message?.content || "";
+      assistant.reasoning = d2.choices?.[0]?.message?.reasoning_content || d2.choices?.[0]?.message?.reasoning || "";
+      renderThread(node, assistant);
+    }
+  } catch (e) {
+    if (e.name === "AbortError") { assistant.cancelled = true; assistant.content += "\n[Interrompida]"; }
+    else { assistant.error = true; assistant.content += "\nERRO: " + e.message; }
+    renderThread(node, assistant);
+  }
+  sending = false;
+  chatAbort = null;
+  document.getElementById("send").classList.remove("hidden");
+  document.getElementById("stop").classList.add("hidden");
+  document.getElementById("chat-status").textContent = assistant.error ? "A requisição falhou — veja a mensagem acima." : "Concluído.";
+  renderThread();
+}
+function renderThread(node, message) {
+  const thread = document.getElementById("thread");
+  if (node && message) {
+    node.className = "msg assistant";
+    node.innerHTML = (message.reasoning ? `<details class="reason"><summary>Raciocínio</summary>${escapeHtml(message.reasoning)}</details>` : "") + `<div class="msg-body">${renderContent(message.content)}</div>` + (sending ? `<span class="spin"></span>` : "");
+    thread.scrollTop = thread.scrollHeight;
+    return node;
+  }
+  thread.innerHTML = "";
+  const col = document.createElement("div");
+  col.className = "thread-col";
+  thread.appendChild(col);
+  if (!THREAD.length) {
+    col.innerHTML = '<div class="chat-welcome"><img src="/voke-logo.png" alt=""><div>Como posso ajudar?<br>Escolha um modelo e envie sua primeira mensagem.</div></div>';
+    return null;
+  }
+  for (const m of THREAD) {
+    const div = document.createElement("div");
+    div.className = "msg " + m.role;
+    div.innerHTML = (m.role === "assistant" && m.reasoning ? `<details class="reason"><summary>Raciocínio</summary>${escapeHtml(m.reasoning)}</details>` : "") + `<div class="msg-body">${m.role === "user" ? escapeHtml(m.content) : renderContent(m.content)}</div>`;
+    col.appendChild(div);
+  }
+  thread.scrollTop = thread.scrollHeight;
+  return col.lastElementChild;
+}
+function renderContent(content) {
+  return String(content || "").split(/(```[\s\S]*?```)/g).map(part => {
+    if (part.startsWith("```")) {
+      const nl = part.indexOf("\n");
+      const lang = nl === -1 ? "code" : part.slice(3, nl).trim();
+      const code = nl === -1 ? part.slice(3, -3) : part.slice(nl + 1, -3);
+      return `<div class="code-block"><div class="code-head">${escapeHtml(lang || "code")}</div><pre>${escapeHtml(code)}</pre></div>`;
+    }
+    return escapeHtml(part).replace(/`([^`\n]+)`/g, "<code>$1</code>").replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>").replace(/^#{1,3} (.+)$/gm, "<h2>$1</h2>");
+  }).join("");
+}
+function clearThread() { if (sending) return; THREAD = []; renderThread(); }
+function promptKey(e) { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMsg(); } }
+function autoGrow(el) { el.style.height = "36px"; el.style.height = Math.min(180, el.scrollHeight + 2) + "px"; }
+function run(fn) { fn().catch(e => toast(e.message)); }
+
+// ---------- routing ----------
+function show(view) {
+  document.querySelectorAll(".main > section").forEach(s => s.classList.add("hidden"));
+  document.getElementById("view-" + view).classList.remove("hidden");
+  const logged = view !== "landing" && view !== "auth";
+  document.getElementById("nav-loggedout").classList.toggle("hidden", logged);
+  document.getElementById("nav-logged").classList.toggle("hidden", !logged);
+  const inDash = ["keys", "playground", "integration", "usage", "status"].includes(view);
+  document.body.classList.toggle("no-side", !inDash);
+  document.body.classList.toggle("landing-active", view === "landing");
+  document.body.classList.toggle("pg-active", view === "playground");
+  document.body.classList.remove("side-open");
+  document.getElementById("side-nav").classList.toggle("hidden", !inDash);
+  document.querySelectorAll(".sbtn").forEach(b => b.classList.toggle("active", b.dataset.sview === view));
+}
+function applySide() {
+  document.body.classList.toggle("side-collapsed", localStorage.getItem("vk_side") === "1");
+}
+function toggleSide() {
+  if (window.matchMedia("(max-width:760px)").matches) {
+    document.body.classList.remove("side-open");
+    return;
+  }
+  localStorage.setItem("vk_side", localStorage.getItem("vk_side") === "1" ? "0" : "1");
+  applySide();
+}
+applySide();
+function route() {
+  const h = (location.hash || "#/").replace(/^#/, "");
+  if (h === "/login") { show("auth"); showAuth("login"); return; }
+  if (h === "/register") { show("auth"); showAuth("register"); return; }
+  if (["/keys", "/playground", "/integration", "/usage", "/status"].includes(h)) {
+    if (!TOKEN) { location.hash = "#/login"; return; }
+    show(h.slice(1));
+    run(async () => {
+      await loadMe();
+      if (h === "/keys") await loadKeys();
+      if (h === "/playground") { await loadKeys(); await loadModels(); renderThread(); }
+      if (h === "/integration") await loadKeys();
+      if (h === "/usage") await loadUsage();
+      if (h === "/status") await loadModelStatus();
+    });
+    return;
+  }
+  if (TOKEN) { location.hash = "#/keys"; return; }
+  show("landing");
+  loadLandingLimits();
+}
+window.addEventListener("hashchange", route);
+setInterval(loadStatus, 20000);
+setInterval(() => {
+  if (!TOKEN) return;
+  const view = document.getElementById("view-status");
+  if (view && !view.classList.contains("hidden")) loadModelStatus();
+}, 30000);
+window.addEventListener("beforeunload", () => chatAbort?.abort());
+if (!location.hash && location.pathname.replace(/\/+$/, "") === "/status") location.hash = "#/status";
+loadStatus();
+route();
+</script>
+</body>
+</html>
